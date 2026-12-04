@@ -1,7 +1,7 @@
 import { ObservedUAVState } from '../../types/monitoring';
 import { FlightPlan } from '../../types/telemetry';
 import { ResolutionAdjustment } from '../../types/tactical';
-import { haversineDistanceMeters } from '../../utils/coordinates';
+import { distanceToSegmentMeters, haversineDistanceMeters } from '../../utils/coordinates';
 import { predictForwardPath } from '../prediction/TrajectoryPredictor';
 
 export interface VuongOutboundLog {
@@ -38,48 +38,63 @@ export function computeRouteProgress(uav: ObservedUAVState, plan?: FlightPlan): 
   }
 
   const wps = plan.waypoints;
-  let closestIdx = 0;
-  let minDist = Infinity;
+  let bestSegIdx = 0;
+  let minSegDist = Infinity;
+  let bestAlongTrack = 0;
+  let totalDist = 0;
+  const segLengths: number[] = [];
 
-  wps.forEach((wp, idx) => {
-    const dist = haversineDistanceMeters(
+  for (let i = 0; i < wps.length - 1; i++) {
+    const a = wps[i];
+    const b = wps[i + 1];
+    const segLen = haversineDistanceMeters(a.latitude, a.longitude, b.latitude, b.longitude);
+    segLengths.push(segLen);
+    totalDist += segLen;
+
+    const crossDist = distanceToSegmentMeters(
       uav.position.latitude,
       uav.position.longitude,
-      wp.latitude,
-      wp.longitude
+      a.latitude,
+      a.longitude,
+      b.latitude,
+      b.longitude
     );
-    if (dist < minDist) {
-      minDist = dist;
-      closestIdx = idx;
-    }
-  });
-
-  let totalDist = 0;
-  let coveredDist = 0;
-  for (let i = 0; i < wps.length - 1; i++) {
-    const segLen = haversineDistanceMeters(
-      wps[i].latitude,
-      wps[i].longitude,
-      wps[i + 1].latitude,
-      wps[i + 1].longitude
-    );
-    totalDist += segLen;
-    if (i < closestIdx) {
-      coveredDist += segLen;
+    if (crossDist < minSegDist) {
+      minSegDist = crossDist;
+      bestSegIdx = i;
+      const distFromA = haversineDistanceMeters(
+        a.latitude,
+        a.longitude,
+        uav.position.latitude,
+        uav.position.longitude
+      );
+      bestAlongTrack = Math.min(
+        segLen,
+        Math.sqrt(Math.max(0, distFromA * distFromA - crossDist * crossDist))
+      );
     }
   }
 
-  const progressPercent =
-    totalDist > 1 ? Math.min(100, Math.max(0, Math.round((coveredDist / totalDist) * 100))) : 0;
+  let coveredBeforeSegment = 0;
+  for (let i = 0; i < bestSegIdx; i++) {
+    coveredBeforeSegment += segLengths[i];
+  }
 
-  const currentName = wps[closestIdx]?.name || `WP-${closestIdx + 1}`;
-  const nextName = wps[Math.min(closestIdx + 1, wps.length - 1)]?.name || currentName;
+  const progressPercent =
+    totalDist > 1
+      ? Math.min(100, Math.max(0, Math.round(((coveredBeforeSegment + bestAlongTrack) / totalDist) * 100)))
+      : 0;
+
+  const reachedSegEnd = segLengths[bestSegIdx] > 0.5 && bestAlongTrack >= segLengths[bestSegIdx] - 1.0;
+  const displayIdx = reachedSegEnd ? bestSegIdx + 1 : bestSegIdx;
+  const currentName = wps[displayIdx]?.name || `WP-${displayIdx + 1}`;
+  const nextName = wps[Math.min(displayIdx + 1, wps.length - 1)]?.name || currentName;
 
   return {
-    currentWaypointIndex: closestIdx + 1,
+    currentWaypointIndex: displayIdx + 1,
     totalWaypoints: wps.length,
     currentLegLabel:
-      closestIdx < wps.length - 1 ? `${currentName} → ${nextName}` : `Đích ${currentName}`,
+      displayIdx < wps.length - 1 ? `${currentName} → ${nextName}` : `Đích ${currentName}`,
     progressPercent,
   };
 }

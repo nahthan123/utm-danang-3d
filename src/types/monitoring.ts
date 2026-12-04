@@ -3,7 +3,14 @@
  * This module defines the verified, clean state exported to downstream tactical deconfliction engines.
  */
 
-import { GeoPosition3D, VelocityVector3D, UAVFlightStatus, MonitoringAlert, UAVPerformanceProfile } from './telemetry';
+import {
+  GeoPosition3D,
+  VelocityVector3D,
+  UAVFlightStatus,
+  MonitoringAlert,
+  UAVPerformanceProfile,
+  RestrictedZone,
+} from './telemetry';
 
 export type FreshnessStatus = 'FRESH' | 'DEGRADED' | 'STALE' | 'LOST' | 'INVALID';
 
@@ -99,6 +106,7 @@ export interface Part5InputFeed {
   feed_timestamp: string;
   active_uav_states: Record<string, ObservedUAVState>;
   airspace_alerts: MonitoringAlert[];
+  restricted_zones?: RestrictedZone[];
   system_integrity: {
     total_uavs: number;
     high_confidence_count: number;

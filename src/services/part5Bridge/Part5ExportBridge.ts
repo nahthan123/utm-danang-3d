@@ -1,5 +1,5 @@
 import { ObservedUAVState, Part5InputFeed } from '../../types/monitoring';
-import { MonitoringAlert } from '../../types/telemetry';
+import { MonitoringAlert, RestrictedZone } from '../../types/telemetry';
 
 export type Part5FeedSubscriber = (feed: Part5InputFeed) => void;
 
@@ -19,7 +19,8 @@ export class Part5ExportBridge {
    */
   public generateSnapshot(
     activeUavStates: Record<string, ObservedUAVState>,
-    alerts: MonitoringAlert[]
+    alerts: MonitoringAlert[],
+    restrictedZones?: RestrictedZone[]
   ): Part5InputFeed {
     const states = Object.values(activeUavStates);
 
@@ -37,6 +38,7 @@ export class Part5ExportBridge {
       feed_timestamp: new Date().toISOString(),
       active_uav_states: activeUavStates,
       airspace_alerts: alerts,
+      ...(restrictedZones ? { restricted_zones: restrictedZones } : {}),
       system_integrity: {
         total_uavs: states.length,
         high_confidence_count: highConfidence,

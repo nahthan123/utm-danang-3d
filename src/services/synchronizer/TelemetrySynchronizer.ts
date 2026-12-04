@@ -1,6 +1,6 @@
 import { UAVTelemetryMessage, FlightPlan } from '../../types/telemetry';
 import { ObservedUAVState, DataQuality, FlightPlanDeviation } from '../../types/monitoring';
-import { distanceToSegmentMeters } from '../../utils/coordinates';
+import { distanceToSegmentMeters, haversineDistanceMeters } from '../../utils/coordinates';
 
 export interface SynchronizerConfig {
   maxTrailPoints: number;        // Max points to keep in memory (e.g. 150)
@@ -75,12 +75,13 @@ export class TelemetrySynchronizer {
         is_invalid: false,
       };
 
-      const planDeviation = (flightPlan && msg.flight_plan_id) ? this.calculate4DPlanDeviation(msg, flightPlan) : undefined;
+      const effectivePlanId = flightPlan ? (msg.flight_plan_id || flightPlan.plan_id) : msg.flight_plan_id;
+      const planDeviation = flightPlan ? this.calculate4DPlanDeviation(msg, flightPlan) : undefined;
 
       const newState: ObservedUAVState = {
         uav_id: msg.uav_id,
-        flight_plan_id: msg.flight_plan_id,
-        is_unlinked_plan: !msg.flight_plan_id,
+        flight_plan_id: effectivePlanId,
+        is_unlinked_plan: !effectivePlanId,
         callsign: msg.callsign,
         status: msg.status,
         flight_mode: msg.flight_mode,
@@ -170,8 +171,9 @@ export class TelemetrySynchronizer {
       is_invalid: false,
     };
 
-    // Calculate 4D Deviation against active flight plan (ONLY if a genuine flight plan exists)
-    const planDeviation = (flightPlan && msg.flight_plan_id) ? this.calculate4DPlanDeviation(msg, flightPlan) : undefined;
+    // Calculate 4D Deviation against active flight plan (matched by plan_id, uav_id, or callsign)
+    const effectivePlanId = flightPlan ? (msg.flight_plan_id || flightPlan.plan_id) : msg.flight_plan_id;
+    const planDeviation = flightPlan ? this.calculate4DPlanDeviation(msg, flightPlan) : undefined;
 
     // Bounded trail history
     const updatedTrail = [
@@ -190,8 +192,8 @@ export class TelemetrySynchronizer {
 
     const updatedState: ObservedUAVState = {
       uav_id: msg.uav_id,
-      flight_plan_id: msg.flight_plan_id,
-      is_unlinked_plan: !msg.flight_plan_id,
+      flight_plan_id: effectivePlanId,
+      is_unlinked_plan: !effectivePlanId,
       callsign: msg.callsign || existingState.callsign,
       status: msg.status,
       flight_mode: msg.flight_mode || existingState.flight_mode,
@@ -311,24 +313,21 @@ export class TelemetrySynchronizer {
         minCrossTrack = dist;
         closestSegmentIdx = i;
 
-        // Accurate linear interpolation of planned altitude along segment A -> B
-        const totalSegmentDist = distanceToSegmentMeters(
-          wpB.latitude,
-          wpB.longitude,
+        // Orthogonal projection ratio along segment A -> B for accurate 4D altitude & ETA interpolation
+        const totalSegmentDist = haversineDistanceMeters(
           wpA.latitude,
           wpA.longitude,
           wpB.latitude,
           wpB.longitude
         );
-        const distFromA = distanceToSegmentMeters(
-          msg.position.latitude,
-          msg.position.longitude,
+        const distFromA = haversineDistanceMeters(
           wpA.latitude,
           wpA.longitude,
-          wpA.latitude,
-          wpA.longitude
+          msg.position.latitude,
+          msg.position.longitude
         );
-        bestRatio = totalSegmentDist > 0 ? Math.min(1, Math.max(0, distFromA / totalSegmentDist)) : 0;
+        const alongTrack = Math.sqrt(Math.max(0, distFromA * distFromA - dist * dist));
+        bestRatio = totalSegmentDist > 0.1 ? Math.min(1, Math.max(0, alongTrack / totalSegmentDist)) : 0;
         plannedAlt = wpA.altitude_m + bestRatio * (wpB.altitude_m - wpA.altitude_m);
       }
     }

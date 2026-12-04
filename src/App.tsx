@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useMonitoringStore } from './stores/useMonitoringStore';
 import { useTacticalStore } from './stores/useTacticalStore';
 import { TopBar } from './features/header/TopBar';
@@ -10,6 +10,7 @@ import { BottomBar } from './features/footer/BottomBar';
 import { SettingsModal } from './features/settings/SettingsModal';
 import { TacticalConflictPanel } from './features/tactical/TacticalConflictPanel';
 import { TacticalReportModal } from './features/tactical/TacticalReportModal';
+import { UserFlightTrackerView } from './features/userView/UserFlightTrackerView';
 
 export const App: React.FC = () => {
   const {
@@ -23,6 +24,21 @@ export const App: React.FC = () => {
 
   const { initializeTacticalBridge } = useTacticalStore();
 
+  const urlParams = useMemo(() => {
+    const params = new URLSearchParams(window.location.search);
+    return {
+      isUserMode: params.get('mode')?.toLowerCase() === 'user',
+      planId: params.get('planId'),
+      uavId: params.get('uavId'),
+      operatorId: params.get('operatorId'),
+      isEmbedded: params.get('embed') === '1' || params.get('embed') === 'true',
+    };
+  }, []);
+
+  const [viewMode, setViewMode] = useState<'OPS_3D' | 'USER_TRACKER'>(
+    urlParams.isUserMode ? 'USER_TRACKER' : 'OPS_3D'
+  );
+
   useEffect(() => {
     initializeDataSources();
     const unsubscribeTactical = initializeTacticalBridge();
@@ -32,10 +48,22 @@ export const App: React.FC = () => {
     };
   }, []);
 
+  if (viewMode === 'USER_TRACKER') {
+    return (
+      <UserFlightTrackerView
+        initialPlanId={urlParams.planId}
+        initialUavId={urlParams.uavId}
+        operatorId={urlParams.operatorId}
+        isEmbedded={urlParams.isEmbedded}
+        onExitUserView={() => setViewMode('OPS_3D')}
+      />
+    );
+  }
+
   return (
     <div className="w-screen h-screen flex flex-col bg-slate-950 text-slate-100 overflow-hidden font-sans select-none">
       {/* 1. Header Navigation & Simulation Bar */}
-      <TopBar />
+      <TopBar onOpenUserView={() => setViewMode('USER_TRACKER')} />
 
       {/* 2. Main Work Area: Left Panel, 3D Center Viewport, Right Panel */}
       <div className="flex-1 flex overflow-hidden relative">
@@ -47,10 +75,10 @@ export const App: React.FC = () => {
           {renderEngine === 'THREE_3D' ? <City3DViewer /> : <CesiumViewer />}
 
           {/* Floating Engine Switcher: Three.js 3D City vs CesiumJS Globe */}
-          <div className="absolute top-3.5 left-1/2 -translate-x-1/2 z-20 flex items-center bg-slate-950/90 p-1 rounded-lg border border-slate-700/80 shadow-xl backdrop-blur-md">
+          <div className="absolute top-3 left-1/2 -translate-x-1/2 z-20 flex items-center whitespace-nowrap bg-slate-950/90 p-1 rounded-lg border border-slate-700/80 shadow-xl backdrop-blur-md">
             <button
               onClick={() => setRenderEngine('THREE_3D')}
-              className={`px-3 py-1 text-[11px] font-semibold rounded-md transition-all ${
+              className={`px-3 py-1 text-[11px] font-semibold rounded-md transition-all whitespace-nowrap ${
                 renderEngine === 'THREE_3D'
                   ? 'bg-cyan-500 text-slate-950 shadow-sm'
                   : 'text-slate-300 hover:text-white'
@@ -60,7 +88,7 @@ export const App: React.FC = () => {
             </button>
             <button
               onClick={() => setRenderEngine('CESIUM_MAP')}
-              className={`px-3 py-1 text-[11px] font-semibold rounded-md transition-all ${
+              className={`px-3 py-1 text-[11px] font-semibold rounded-md transition-all whitespace-nowrap ${
                 renderEngine === 'CESIUM_MAP'
                   ? 'bg-cyan-500 text-slate-950 shadow-sm'
                   : 'text-slate-300 hover:text-white'

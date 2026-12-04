@@ -1,6 +1,7 @@
 import { IDataSource, DataSourceCallbacks } from './IDataSource';
 import { IngestibleMessage } from '../../types/telemetry';
 import { PhuocTelemetryAdapter } from '../adapters/PhuocTelemetryAdapter';
+import { resolveTelemetryWsUrl } from '../../utils/tunnelUrl';
 
 export class LiveWebSocketDataSource implements IDataSource {
   public readonly mode = 'LIVE';
@@ -70,7 +71,8 @@ export class LiveWebSocketDataSource implements IDataSource {
     this.callbacks?.onConnectionChange('CONNECTING', `Đang kết nối máy chủ Telemetry WS: ${this.serverUrl}`);
 
     try {
-      const socket = new WebSocket(this.serverUrl);
+      const targetUrl = resolveTelemetryWsUrl(this.serverUrl);
+      const socket = new WebSocket(targetUrl);
       this.ws = socket;
 
       this.ws.onopen = () => {

@@ -99,3 +99,69 @@ def test_legacy_amsl_is_mapped_to_msl_without_changing_altitude(client, event):
     plan = routes.get_store().snapshot()[0]
     assert plan["altitude_reference"] == "MSL"
     assert plan["waypoints"][0]["altitude_m"] == 60
+    assert "position" not in plan
+
+
+def test_4d_duration_periodic_samples_and_position_queries(client, event):
+    assert client.post(URL, headers=HEADERS, json=event).status_code == 200
+    plan_id = event["flightPlan"]["flightId"]
+    plan = routes.get_store().snapshot()[0]
+    assert plan["duration_seconds"] == 600
+    assert plan["total_distance_m"] > 0
+    assert "position" not in plan
+
+    # Stored SQLite samples (default 60s -> 11 samples across 10-minute window)
+    stored = client.get(f"/api/flight-plans/{plan_id}/samples")
+    assert stored.status_code == 200
+    assert stored.json()["count"] == 11
+
+    # On-demand 5-minute (300s) samples -> 0m, 5m, 10m
+    samples_5m = client.get(f"/api/flight-plans/{plan_id}/samples?interval_s=300")
+    assert samples_5m.status_code == 200
+    assert samples_5m.json()["count"] == 3
+    assert samples_5m.json()["samples"][1]["offset_seconds"] == 300
+    assert samples_5m.json()["samples"][1]["progress_percent"] == pytest.approx(50.0, abs=0.5)
+
+    # Exact position query at midpoint
+    pos_mid = client.get(f"/api/flight-plans/{plan_id}/position?at=2027-01-01T02:05:00Z")
+    assert pos_mid.status_code == 200
+    assert pos_mid.json()["status_at_time"] == "IN_FLIGHT"
+    assert pos_mid.json()["progress_percent"] == pytest.approx(50.0, abs=0.5)
+    assert pos_mid.json()["duration_seconds"] == 600
+
+    # Airspace snapshot query at midpoint returns active/scheduled flight
+    snap = client.get("/api/flight-plans/airspace-snapshot?at=2027-01-01T02:05:00Z")
+    assert snap.status_code == 200
+    assert snap.json()["count"] == 1
+    assert snap.json()["flights"][0]["plan_id"] == plan_id
+
+
+def test_out_of_danang_waypoints_are_mapped_into_danang_mvp_zone(client, event):
+    # Case 1: distant distinct coordinates (90, 87) -> (90, 90)
+    far_plan = deepcopy(event)
+    far_plan["eventId"] = str(uuid4())
+    far_plan["flightPlan"]["flightId"] = str(uuid4())
+    far_plan["flightPlan"]["waypoints"][0]["latitude"] = 90.0
+    far_plan["flightPlan"]["waypoints"][0]["longitude"] = 87.0
+    far_plan["flightPlan"]["waypoints"][1]["latitude"] = 90.0
+    far_plan["flightPlan"]["waypoints"][1]["longitude"] = 90.0
+    assert client.post(URL, headers=HEADERS, json=far_plan).status_code == 200
+
+    # Case 2: distant identical coordinates (80, 90) -> (80, 90)
+    identical_plan = deepcopy(event)
+    identical_plan["eventId"] = str(uuid4())
+    identical_plan["flightPlan"]["flightId"] = str(uuid4())
+    identical_plan["flightPlan"]["waypoints"][0]["latitude"] = 80.0
+    identical_plan["flightPlan"]["waypoints"][0]["longitude"] = 90.0
+    identical_plan["flightPlan"]["waypoints"][1]["latitude"] = 80.0
+    identical_plan["flightPlan"]["waypoints"][1]["longitude"] = 90.0
+    assert client.post(URL, headers=HEADERS, json=identical_plan).status_code == 200
+
+    plans = {p["plan_id"]: p for p in routes.get_store().snapshot()}
+    for pid in (far_plan["flightPlan"]["flightId"], identical_plan["flightPlan"]["flightId"]):
+        p = plans[pid]
+        assert p["total_distance_m"] > 100.0
+        for wp in p["waypoints"]:
+            assert 15.95 <= wp["latitude"] <= 16.20
+            assert 108.10 <= wp["longitude"] <= 108.35
+

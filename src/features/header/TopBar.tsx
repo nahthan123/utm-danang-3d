@@ -1,14 +1,17 @@
 import { useMonitoringStore } from '../../stores/useMonitoringStore';
-import { Radio, Wifi, WifiOff, RefreshCw, Settings, Sliders, ShieldAlert, Navigation, Play, Pause } from 'lucide-react';
-import { formatUtcTime } from '../../utils/time';
+import { Radio, Wifi, WifiOff, RefreshCw, Settings, Sliders, ShieldAlert, Play, Pause, Zap, Navigation } from 'lucide-react';
 
-export const TopBar: React.FC = () => {
+interface TopBarProps {
+  onOpenUserView?: () => void;
+}
+
+export const TopBar: React.FC<TopBarProps> = ({ onOpenUserView }) => {
   const {
     mode,
     connectionStatus,
     connectionMessage,
-    simClockIso,
     simStatus,
+    conflictDemoActive,
     uavStates,
     alerts,
     leftPanelOpen,
@@ -17,9 +20,10 @@ export const TopBar: React.FC = () => {
     setLeftPanelOpen,
     setRightPanelOpen,
     setSettingsModalOpen,
-    resetCameraToDaNang,
     togglePauseSimulation,
     setSimulationSpeed,
+    startConflictDemo,
+    stopConflictDemo,
   } = useMonitoringStore();
 
   const totalUavs = Object.keys(uavStates).length;
@@ -60,17 +64,6 @@ export const TopBar: React.FC = () => {
             </p>
           </div>
         </div>
-
-        <div className="hidden lg:block h-5 w-[1px] bg-slate-800 mx-1" />
-
-        {/* Da Nang Quick Center */}
-        <button
-          onClick={resetCameraToDaNang}
-          className="hidden lg:flex items-center gap-1.5 px-2.5 py-1 text-xs text-slate-300 hover:text-white bg-slate-900 hover:bg-slate-800 rounded border border-slate-700/70 transition-all"
-        >
-          <Navigation className="w-3.5 h-3.5 text-cyan-400" />
-          <span>Đà Nẵng</span>
-        </button>
       </div>
 
       {/* Middle: Sim Controls, Sim Time & Mode Switcher */}
@@ -98,6 +91,34 @@ export const TopBar: React.FC = () => {
             LIVE (WS)
           </button>
         </div>
+
+        {/* 1-Click AI Tactical Conflict Demo Trigger */}
+        <button
+          type="button"
+          onClick={() => (conflictDemoActive ? stopConflictDemo() : startConflictDemo())}
+          title="Chạy nhanh kịch bản 2 UAV xung đột để kiểm thử engine phân tách AI 3D"
+          className={`flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded-lg border transition-all ${
+            conflictDemoActive
+              ? 'bg-rose-600/90 border-rose-400 text-white animate-pulse'
+              : 'bg-slate-900 border-amber-700/70 text-amber-300 hover:bg-amber-950/60'
+          }`}
+        >
+          <Zap className="w-3.5 h-3.5" />
+          <span>{conflictDemoActive ? 'Dừng Xung đột' : 'Xung đột AI'}</span>
+        </button>
+
+        {/* 1-Click User Top-Down View (GrabFood-style tracker) */}
+        {onOpenUserView && (
+          <button
+            type="button"
+            onClick={onOpenUserView}
+            title="Mở giao diện theo dõi lộ trình nhìn từ trên xuống dành cho người dùng (User View)"
+            className="flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded-lg border bg-emerald-950/70 border-emerald-600/70 text-emerald-300 hover:bg-emerald-900/70 transition-all"
+          >
+            <Navigation className="w-3.5 h-3.5" />
+            <span>Góc nhìn User</span>
+          </button>
+        )}
 
         {/* Simulation Playback & Speed Controls (Only available in Demo mode or when sim status received) */}
         {mode === 'DEMO' && (
@@ -161,12 +182,6 @@ export const TopBar: React.FC = () => {
             </span>
           )}
         </button>
-
-        {/* UTC Sim Clock */}
-        <div className="hidden xl:flex items-center gap-2 px-3 py-1 rounded bg-slate-900/90 border border-slate-800 text-slate-300 font-mono text-xs">
-          <span className="text-slate-500">SIM UTC:</span>
-          <span className="text-cyan-400 font-semibold">{formatUtcTime(simClockIso)}</span>
-        </div>
       </div>
 
       {/* Right Controls */}

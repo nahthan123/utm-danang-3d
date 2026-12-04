@@ -144,4 +144,73 @@ describe('TelemetrySynchronizer (Part 2 Simulation Output vs Part 4 Observed Sta
     // Must not turn to STALE
     expect(evaluated.data_quality.is_stale).toBe(false);
   });
+
+  it('nội suy chính xác độ cao và thời gian dự kiến khi UAV bay ở giữa chặng A->B', () => {
+    const midPlan: FlightPlan = {
+      ...testPlan,
+      altitude_reference: 'AGL',
+      waypoints: [
+        {
+          id: 'MID-A',
+          name: 'A',
+          latitude: 16.06,
+          longitude: 108.22,
+          altitude_m: 60,
+          planned_speed_mps: 10,
+          planned_time_utc: '2026-10-18T10:00:00.000Z',
+        },
+        {
+          id: 'MID-B',
+          name: 'B',
+          latitude: 16.07,
+          longitude: 108.22,
+          altitude_m: 100,
+          planned_speed_mps: 10,
+          planned_time_utc: '2026-10-18T10:02:00.000Z',
+        },
+      ],
+    };
+    const midTelemetry: UAVTelemetryMessage = {
+      ...part2OutputSample1,
+      position: {
+        latitude: 16.065,
+        longitude: 108.22,
+        altitude_m: 80,
+        altitude_reference: 'AGL',
+      },
+      timestamp: '2026-10-18T10:01:00.000Z',
+    };
+    const deviation = synchronizer.calculate4DPlanDeviation(midTelemetry, midPlan);
+    expect(deviation.cross_track_error_m).toBeLessThan(2);
+    expect(deviation.vertical_deviation_m).toBeLessThan(1);
+    expect(deviation.time_deviation_s).toBe(0);
+    expect(deviation.within_corridor).toBe(true);
+  });
+
+  it('tự liên kết kế hoạch bay và tính đối chiếu 4D ngay cả khi telemetry thiếu flight_plan_id nhưng khớp callsign', () => {
+    const callsignPlan: FlightPlan = {
+      ...testPlan,
+      plan_id: 'PLAN-CALLSIGN-99',
+      uav_id: 'uuid-drone-99',
+      callsign: 'uav-1',
+      altitude_reference: 'AGL',
+    };
+    const msgWithoutPlanId: UAVTelemetryMessage = {
+      ...part2OutputSample1,
+      uav_id: 'uav-1',
+      callsign: 'uav-1',
+      flight_plan_id: undefined,
+      position: {
+        latitude: callsignPlan.waypoints[0].latitude,
+        longitude: callsignPlan.waypoints[0].longitude,
+        altitude_m: callsignPlan.waypoints[0].altitude_m,
+        altitude_reference: 'AGL',
+      },
+      timestamp: callsignPlan.waypoints[0].planned_time_utc,
+    };
+    const { state } = synchronizer.processTelemetry(msgWithoutPlanId, undefined, callsignPlan, new Date());
+    expect(state.flight_plan_id).toBe('PLAN-CALLSIGN-99');
+    expect(state.is_unlinked_plan).toBe(false);
+    expect(state.plan_deviation).toBeDefined();
+  });
 });

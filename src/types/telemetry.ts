@@ -113,6 +113,10 @@ export interface FlightPlan {
   uav_profile?: UAVPerformanceProfile;
   departure_time_utc: string;
   estimated_arrival_time_utc: string;
+  duration_seconds?: number;
+  total_distance_m?: number;
+  avg_speed_mps?: number;
+  sample_interval_seconds?: number;
   waypoints: Waypoint4D[];
   corridor_width_m: number;          // Horizontal safety corridor buffer radius (meters)
   altitude_corridor_m: number;       // Vertical safety corridor buffer (+/- meters)

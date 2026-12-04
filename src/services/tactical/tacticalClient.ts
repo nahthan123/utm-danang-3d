@@ -58,10 +58,28 @@ export class TacticalApiClient {
         };
       });
 
+      const restrictedZonePayloads = (feed.restricted_zones || [])
+        .filter((z) => z.active && z.boundary.length >= 3)
+        .map((z) => ({
+          zone_id: z.zone_id,
+          name: z.name,
+          type:
+            z.type === 'NFZ_AIRPORT'
+              ? 'AIRPORT_BUFFER'
+              : z.type === 'WEATHER_HAZARD'
+              ? 'WEATHER_HAZARD'
+              : z.type === 'URBAN_POPULATION'
+              ? 'RESTRICTED_ALTITUDE'
+              : 'NO_FLY_ZONE',
+          min_altitude_m: z.min_altitude_m,
+          max_altitude_m: z.max_altitude_m,
+          polygon: z.boundary.map((b) => [b.longitude, b.latitude]),
+        }));
+
       const body = {
         feed_timestamp: feed.feed_timestamp,
         active_uav_states: uavPayloads,
-        restricted_zones: [],
+        restricted_zones: restrictedZonePayloads,
       };
 
       const res = await fetch(`${this.baseUrl}/feed?use_ai=${useAi}`, {

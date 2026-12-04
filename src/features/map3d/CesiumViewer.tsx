@@ -11,6 +11,10 @@ import {
 } from '../../data/danang3DEnvironment';
 import { UAVType } from '../../types/telemetry';
 import { predictForwardPath } from '../../services/prediction/TrajectoryPredictor';
+import {
+  interpolatePlannedPositionAt,
+  sampleFlightPlanTrajectory,
+} from '../../services/trajectory/FlightPlanTimeline';
 import { ChevronDown, ChevronUp, Compass } from 'lucide-react';
 
 function metersOffsetDegrees(latDeg: number, dxMeters: number, dyMeters: number) {
@@ -33,6 +37,7 @@ export const CesiumViewer: React.FC = () => {
   const viewerRef = useRef<Cesium.Viewer | null>(null);
 
   const [hudExpanded, setHudExpanded] = useState(true);
+  const [controlsOpen, setControlsOpen] = useState(true);
 
   // Entities maps to sync with Cesium primitives
   const uavEntitiesRef = useRef<Map<string, Cesium.Entity>>(new Map());
@@ -41,6 +46,7 @@ export const CesiumViewer: React.FC = () => {
   const trailEntitiesRef = useRef<Map<string, Cesium.Entity>>(new Map());
   const predictionEntitiesRef = useRef<Map<string, Cesium.Entity>>(new Map());
   const planEntitiesRef = useRef<Map<string, Cesium.Entity[]>>(new Map());
+  const plannedGhostEntitiesRef = useRef<Cesium.Entity[]>([]);
   const zoneEntitiesRef = useRef<Map<string, Cesium.Entity>>(new Map());
   const cityEntitiesRef = useRef<Cesium.Entity[]>([]);
   const tacticalEntitiesRef = useRef<Cesium.Entity[]>([]);
@@ -52,13 +58,20 @@ export const CesiumViewer: React.FC = () => {
     connectionStatus,
     uavStates,
     selectedUavId,
+    selectedPlanId,
     flightPlans,
     restrictedZones,
     showZones,
     showPlans,
+    showPlannedGhosts,
     showTrails,
     showPredictions,
     show3DCity,
+    leftPanelOpen,
+    inspectTimeUtc,
+    sampleIntervalSec,
+    simClockIso,
+    wallClockIso,
     mapStyle,
     cameraTarget,
     cesiumIonToken,
@@ -411,9 +424,85 @@ export const CesiumViewer: React.FC = () => {
         createdEntities.push(wpEntity);
       });
 
+      const samples = sampleFlightPlanTrajectory(plan, sampleIntervalSec);
+      if (samples.length > 2) {
+        samples.slice(1, -1).forEach((sample) => {
+          const sampleEntity = viewer.entities.add({
+            position: Cesium.Cartesian3.fromDegrees(sample.longitude, sample.latitude, sample.altitude_m),
+            point: {
+              pixelSize: 4.5,
+              color: Cesium.Color.fromCssColorString('#f59e0b').withAlpha(0.85),
+              outlineColor: Cesium.Color.BLACK,
+              outlineWidth: 1,
+            },
+          });
+          createdEntities.push(sampleEntity);
+        });
+      }
+
       planEntitiesRef.current.set(plan.plan_id, createdEntities);
     });
-  }, [flightPlans, showPlans]);
+  }, [flightPlans, showPlans, sampleIntervalSec]);
+
+  // 5b. Render Expected 4D Planned Position Ghost Markers P_plan(t)
+  const effectiveTimeMs = Date.parse(inspectTimeUtc || (mode === 'DEMO' ? simClockIso : wallClockIso));
+  useEffect(() => {
+    const viewer = viewerRef.current;
+    if (!viewer) return;
+
+    plannedGhostEntitiesRef.current.forEach((e) => viewer.entities.remove(e));
+    plannedGhostEntitiesRef.current = [];
+
+    if (!showPlans || !showPlannedGhosts || !Number.isFinite(effectiveTimeMs)) return;
+
+    const selectedUav = selectedUavId ? uavStates[selectedUavId] : undefined;
+    const focusedPlanId =
+      selectedPlanId ||
+      selectedUav?.flight_plan_id ||
+      (selectedUav
+        ? Object.values(flightPlans).find(
+            (p) =>
+              p.status !== 'CANCELLED' &&
+              p.status !== 'COMPLETED' &&
+              (p.uav_id === selectedUav.uav_id ||
+                (Boolean(p.callsign) && (p.callsign === selectedUav.uav_id || p.callsign === selectedUav.callsign)))
+          )?.plan_id
+        : undefined);
+
+    Object.values(flightPlans).forEach((plan) => {
+      if (plan.status === 'CANCELLED' || plan.status === 'COMPLETED') return;
+      const planned = interpolatePlannedPositionAt(plan, effectiveTimeMs);
+      if (!planned) return;
+      if (plan.plan_id !== focusedPlanId && planned.status_at_time !== 'IN_FLIGHT') return;
+
+      const statusText =
+        planned.status_at_time === 'BEFORE_DEPARTURE'
+          ? 'Chờ cất cánh'
+          : planned.status_at_time === 'AFTER_ARRIVAL'
+          ? 'Đã hạ cánh'
+          : `${Math.round(planned.progress_percent)}%`;
+
+      const ghostEntity = viewer.entities.add({
+        position: Cesium.Cartesian3.fromDegrees(planned.longitude, planned.latitude, planned.altitude_m),
+        point: {
+          pixelSize: 11,
+          color: Cesium.Color.fromCssColorString('#d946ef').withAlpha(0.9),
+          outlineColor: Cesium.Color.WHITE,
+          outlineWidth: 2,
+        },
+        label: {
+          text: `Kế hoạch ${plan.callsign || plan.uav_id} (${statusText})`,
+          font: 'bold 10px Inter, monospace',
+          fillColor: Cesium.Color.fromCssColorString('#f0abfc'),
+          showBackground: true,
+          backgroundColor: Cesium.Color.fromCssColorString('#0B101B').withAlpha(0.82),
+          pixelOffset: new Cesium.Cartesian2(0, -18),
+          distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 15000),
+        },
+      });
+      plannedGhostEntitiesRef.current.push(ghostEntity);
+    });
+  }, [flightPlans, showPlans, showPlannedGhosts, effectiveTimeMs, selectedPlanId, selectedUavId, uavStates]);
 
   // 6. Render UAV 3D Models (.glb), Altitude Drop-Lines, Ground Footprints, and Flight Trails
   useEffect(() => {
@@ -714,7 +803,8 @@ export const CesiumViewer: React.FC = () => {
       {/* Cesium Canvas Container */}
       <div ref={containerRef} className="w-full h-full" />
 
-      {/* Compact 3D Telemetry HUD Overlay (Top-Left of Viewport) */}
+      {/* Compact 3D Telemetry HUD Overlay (shown only when left flight list is collapsed) */}
+      {!leftPanelOpen && (
       <div className="absolute top-4 left-4 z-10 w-72 bg-slate-950/85 backdrop-blur-md border border-slate-700/70 rounded-lg shadow-xl overflow-hidden text-xs">
         <button
           onClick={() => setHudExpanded(!hudExpanded)}
@@ -767,12 +857,21 @@ export const CesiumViewer: React.FC = () => {
           </div>
         )}
       </div>
+      )}
 
-      {/* Map Control Buttons Overlay (Top-Right of Map) */}
-      <div className="absolute top-4 right-4 z-10 flex flex-col gap-2 bg-slate-900/90 backdrop-blur-md p-2.5 rounded-lg border border-slate-700/60 shadow-xl w-56">
-        <div className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider px-0.5">
-          Kiểu bản đồ
-        </div>
+      {/* Map Control Buttons Overlay (Top-Right of Map, offset below switcher) */}
+      <div className="absolute top-14 right-4 z-10 flex flex-col gap-2 bg-slate-900/90 backdrop-blur-md p-2.5 rounded-lg border border-slate-700/60 shadow-xl w-52">
+        <button
+          type="button"
+          onClick={() => setControlsOpen(!controlsOpen)}
+          className="flex items-center justify-between text-[10px] font-semibold text-slate-300 uppercase tracking-wider px-0.5 hover:text-white"
+        >
+          <span>Bản đồ &amp; Lớp 3D</span>
+          {controlsOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+        </button>
+
+        {controlsOpen && (
+        <>
         <div className="grid grid-cols-3 gap-1">
           <button
             onClick={() => useMonitoringStore.getState().setMapStyle('DARK')}
@@ -808,9 +907,6 @@ export const CesiumViewer: React.FC = () => {
 
         <div className="border-t border-slate-800 my-0.5" />
 
-        <div className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider px-0.5">
-          Lớp hiển thị 3D
-        </div>
         <div className="flex flex-col gap-1">
           <label className="flex items-center gap-2 text-xs text-slate-300 px-0.5 cursor-pointer hover:text-white">
             <input
@@ -838,6 +934,15 @@ export const CesiumViewer: React.FC = () => {
               className="rounded bg-slate-800 border-slate-700 text-cyan-500 focus:ring-0"
             />
             Kế hoạch bay dự kiến
+          </label>
+          <label className="flex items-center gap-2 text-xs text-slate-300 px-0.5 cursor-pointer hover:text-white">
+            <input
+              type="checkbox"
+              checked={showPlannedGhosts}
+              onChange={() => useMonitoringStore.getState().toggleLayer('ghosts')}
+              className="rounded bg-slate-800 border-slate-700 text-fuchsia-500 focus:ring-0"
+            />
+            Vị trí kế hoạch P(t)
           </label>
           <label className="flex items-center gap-2 text-xs text-slate-300 px-0.5 cursor-pointer hover:text-white">
             <input
@@ -876,6 +981,8 @@ export const CesiumViewer: React.FC = () => {
             Toàn cảnh
           </button>
         </div>
+        </>
+        )}
       </div>
     </div>
   );

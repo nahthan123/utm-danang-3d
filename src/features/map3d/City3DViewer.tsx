@@ -14,6 +14,10 @@ import {
 import { UAVType } from '../../types/telemetry';
 import { ObservedUAVState } from '../../types/monitoring';
 import { predictForwardPath } from '../../services/prediction/TrajectoryPredictor';
+import {
+  interpolatePlannedPositionAt,
+  sampleFlightPlanTrajectory,
+} from '../../services/trajectory/FlightPlanTimeline';
 
 interface UavRuntimeEntry {
   uavId: string;
@@ -51,10 +55,36 @@ function shortestAngleLerp(current: number, target: number, t: number): number {
   return current + diff * t;
 }
 
+function clearThreeGroup(group: THREE.Group): void {
+  const geometries = new Set<THREE.BufferGeometry>();
+  const materials = new Set<THREE.Material>();
+  while (group.children.length > 0) {
+    const child = group.children[0];
+    group.remove(child);
+    child.traverse((obj) => {
+      const renderObj = obj as THREE.Mesh;
+      if (renderObj.geometry) geometries.add(renderObj.geometry);
+      const mat = renderObj.material;
+      if (Array.isArray(mat)) {
+        mat.forEach((m) => materials.add(m));
+      } else if (mat) {
+        materials.add(mat);
+      }
+    });
+  }
+  geometries.forEach((g) => g.dispose());
+  materials.forEach((m) => {
+    const sm = m as THREE.SpriteMaterial;
+    sm.map?.dispose();
+    m.dispose();
+  });
+}
+
 export const City3DViewer: React.FC = () => {
   const containerRef = useRef<HTMLDivElement>(null);
 
   const [hudExpanded, setHudExpanded] = useState(true);
+  const [controlsOpen, setControlsOpen] = useState(true);
   const [followSelected, setFollowSelected] = useState(false);
   const [heroScaleMode, setHeroScaleMode] = useState(true);
 
@@ -63,13 +93,20 @@ export const City3DViewer: React.FC = () => {
     connectionStatus,
     uavStates,
     selectedUavId,
+    selectedPlanId,
     flightPlans,
     restrictedZones,
     showZones,
     showPlans,
+    showPlannedGhosts,
     showTrails,
     showPredictions,
     show3DCity,
+    leftPanelOpen,
+    inspectTimeUtc,
+    sampleIntervalSec,
+    simClockIso,
+    wallClockIso,
     cameraTarget,
     selectUav,
     focusUav,
@@ -96,6 +133,7 @@ export const City3DViewer: React.FC = () => {
   const cityGroupRef = useRef<THREE.Group | null>(null);
   const zonesGroupRef = useRef<THREE.Group | null>(null);
   const plansGroupRef = useRef<THREE.Group | null>(null);
+  const plannedGhostsGroupRef = useRef<THREE.Group | null>(null);
   const tacticalGroupRef = useRef<THREE.Group | null>(null);
   const uavLayerGroupRef = useRef<THREE.Group | null>(null);
   const uavMapRef = useRef<Map<string, UavRuntimeEntry>>(new Map());
@@ -176,11 +214,13 @@ export const City3DViewer: React.FC = () => {
 
     const zonesGroup = new THREE.Group();
     const plansGroup = new THREE.Group();
+    const plannedGhostsGroup = new THREE.Group();
     const tacticalGroup = new THREE.Group();
     const uavLayerGroup = new THREE.Group();
-    scene.add(zonesGroup, plansGroup, tacticalGroup, uavLayerGroup);
+    scene.add(zonesGroup, plansGroup, plannedGhostsGroup, tacticalGroup, uavLayerGroup);
     zonesGroupRef.current = zonesGroup;
     plansGroupRef.current = plansGroup;
+    plannedGhostsGroupRef.current = plannedGhostsGroup;
     tacticalGroupRef.current = tacticalGroup;
     uavLayerGroupRef.current = uavLayerGroup;
 
@@ -417,14 +457,12 @@ export const City3DViewer: React.FC = () => {
     });
   }, [restrictedZones, showZones]);
 
-  // 5. Render Planned 4D Flight Corridors & Waypoint Beacons
+  // 5. Render Planned 4D Flight Corridors, Waypoint Beacons & Periodic Time Samples
   useEffect(() => {
     const group = plansGroupRef.current;
     if (!group) return;
 
-    while (group.children.length > 0) {
-      group.remove(group.children[0]);
-    }
+    clearThreeGroup(group);
 
     if (!showPlans) return;
 
@@ -458,8 +496,119 @@ export const City3DViewer: React.FC = () => {
         const poleGeo = new THREE.BufferGeometry().setFromPoints([p, new THREE.Vector3(p.x, 1, p.z)]);
         group.add(new THREE.Line(poleGeo, poleMat));
       });
+
+      const samples = sampleFlightPlanTrajectory(plan, sampleIntervalSec);
+      if (samples.length > 2) {
+        const tickGeo = new THREE.SphereGeometry(4.5, 8, 8);
+        const tickMat = new THREE.MeshBasicMaterial({ color: '#f59e0b', transparent: true, opacity: 0.8 });
+        samples.slice(1, -1).forEach((s) => {
+          const tick = new THREE.Mesh(tickGeo, tickMat);
+          tick.position.copy(wgs84ToThree(s.latitude, s.longitude, s.altitude_m));
+          group.add(tick);
+        });
+      }
+
+      const isPlanHighlighted =
+        plan.plan_id === selectedPlanId ||
+        Object.values(uavStates).some(
+          (u) =>
+            u.flight_plan_id === plan.plan_id ||
+            u.uav_id === plan.uav_id ||
+            (Boolean(plan.callsign) && (plan.callsign === u.uav_id || plan.callsign === u.callsign))
+        );
+      if (isPlanHighlighted) {
+        const curve = new THREE.CatmullRomCurve3(pts);
+        const tubeGeo = new THREE.TubeGeometry(curve, Math.max(20, pts.length * 10), 14, 10, false);
+        const tubeMat = new THREE.MeshBasicMaterial({
+          color: plan.plan_id === selectedPlanId ? '#d946ef' : color,
+          transparent: true,
+          opacity: 0.13,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+        });
+        group.add(new THREE.Mesh(tubeGeo, tubeMat));
+      }
     });
-  }, [flightPlans, showPlans]);
+  }, [flightPlans, showPlans, sampleIntervalSec, selectedPlanId, uavStates]);
+
+  // 5b. Render Expected 4D Planned Position Ghost Markers P_plan(t)
+  const effectiveTimeMs = Date.parse(inspectTimeUtc || (mode === 'DEMO' ? simClockIso : wallClockIso));
+  useEffect(() => {
+    const group = plannedGhostsGroupRef.current;
+    if (!group) return;
+
+    clearThreeGroup(group);
+
+    if (!showPlans || !showPlannedGhosts || !Number.isFinite(effectiveTimeMs)) return;
+
+    const selectedUav = selectedUavId ? uavStates[selectedUavId] : undefined;
+    const focusedPlanId =
+      selectedPlanId ||
+      selectedUav?.flight_plan_id ||
+      (selectedUav
+        ? Object.values(flightPlans).find(
+            (p) =>
+              p.status !== 'CANCELLED' &&
+              p.status !== 'COMPLETED' &&
+              (p.uav_id === selectedUav.uav_id ||
+                (Boolean(p.callsign) && (p.callsign === selectedUav.uav_id || p.callsign === selectedUav.callsign)))
+          )?.plan_id
+        : undefined);
+
+    const ghostGeo = new THREE.OctahedronGeometry(12, 0);
+    const ghostMat = new THREE.MeshBasicMaterial({
+      color: '#d946ef',
+      wireframe: true,
+      transparent: true,
+      opacity: 0.92,
+    });
+    const ghostCoreGeo = new THREE.SphereGeometry(5, 8, 8);
+    const ghostCoreMat = new THREE.MeshBasicMaterial({
+      color: '#f0abfc',
+      transparent: true,
+      opacity: 0.85,
+    });
+    const dropMat = new THREE.LineBasicMaterial({
+      color: '#d946ef',
+      transparent: true,
+      opacity: 0.45,
+    });
+
+    Object.values(flightPlans).forEach((plan) => {
+      if (plan.status === 'CANCELLED' || plan.status === 'COMPLETED') return;
+      const planned = interpolatePlannedPositionAt(plan, effectiveTimeMs);
+      if (!planned) return;
+      if (plan.plan_id !== focusedPlanId && planned.status_at_time !== 'IN_FLIGHT') return;
+
+      const worldPos = wgs84ToThree(planned.latitude, planned.longitude, planned.altitude_m);
+      const wireMesh = new THREE.Mesh(ghostGeo, ghostMat);
+      wireMesh.position.copy(worldPos);
+      group.add(wireMesh);
+
+      const coreMesh = new THREE.Mesh(ghostCoreGeo, ghostCoreMat);
+      coreMesh.position.copy(worldPos);
+      group.add(coreMesh);
+
+      const dropGeo = new THREE.BufferGeometry().setFromPoints([
+        worldPos.clone(),
+        new THREE.Vector3(worldPos.x, 1.5, worldPos.z),
+      ]);
+      group.add(new THREE.Line(dropGeo, dropMat));
+
+      const labelTitle = `Kế hoạch ${plan.callsign || plan.uav_id}`;
+      const statusText =
+        planned.status_at_time === 'BEFORE_DEPARTURE'
+          ? 'Chờ cất cánh'
+          : planned.status_at_time === 'AFTER_ARRIVAL'
+          ? 'Đã hạ cánh'
+          : `${Math.round(planned.progress_percent)}%`;
+      const labelSub = `${statusText} • ${Math.round(planned.altitude_m)}m`;
+      const sprite = createOrUpdateLabelSprite(undefined, labelTitle, labelSub, '#d946ef', false);
+      sprite.position.set(worldPos.x, worldPos.y + 34, worldPos.z);
+      sprite.scale.set(110, 31, 1);
+      group.add(sprite);
+    });
+  }, [flightPlans, showPlans, showPlannedGhosts, effectiveTimeMs, selectedPlanId, selectedUavId, uavStates]);
 
   // 6. Sync Live / Demo UAV 3D Entities & Trails
   useEffect(() => {
@@ -704,7 +853,8 @@ export const City3DViewer: React.FC = () => {
       {/* WebGL Three.js Canvas Mount */}
       <div ref={containerRef} className="w-full h-full cursor-grab active:cursor-grabbing" />
 
-      {/* Top-Left Compact 3D Airspace HUD */}
+      {/* Top-Left Compact 3D Airspace HUD (shown only when left flight list is collapsed) */}
+      {!leftPanelOpen && (
       <div className="absolute top-4 left-4 z-10 w-68 bg-slate-950/85 backdrop-blur-md border border-slate-700/70 rounded-lg shadow-xl overflow-hidden text-xs">
         <button
           onClick={() => setHudExpanded(!hudExpanded)}
@@ -757,12 +907,21 @@ export const City3DViewer: React.FC = () => {
           </div>
         )}
       </div>
+      )}
 
-      {/* Top-Right 3D Controls & Camera Presets */}
-      <div className="absolute top-4 right-4 z-10 flex flex-col gap-2 bg-slate-900/90 backdrop-blur-md p-2.5 rounded-lg border border-slate-700/60 shadow-xl w-56">
-        <div className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider px-0.5">
-          Góc nhìn 3D
-        </div>
+      {/* Top-Right 3D Controls & Camera Presets (offset below top-center switcher) */}
+      <div className="absolute top-14 right-4 z-10 flex flex-col gap-2 bg-slate-900/90 backdrop-blur-md p-2.5 rounded-lg border border-slate-700/60 shadow-xl w-52">
+        <button
+          type="button"
+          onClick={() => setControlsOpen(!controlsOpen)}
+          className="flex items-center justify-between text-[10px] font-semibold text-slate-300 uppercase tracking-wider px-0.5 hover:text-white"
+        >
+          <span>Góc nhìn &amp; Lớp 3D</span>
+          {controlsOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+        </button>
+
+        {controlsOpen && (
+        <>
         <div className="grid grid-cols-2 gap-1.5">
           <button
             onClick={() => flyCameraPreset(new THREE.Vector3(-480, 310, 580), new THREE.Vector3(90, 55, -260))}
@@ -798,9 +957,6 @@ export const City3DViewer: React.FC = () => {
 
         <div className="border-t border-slate-800 my-0.5" />
 
-        <div className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider px-0.5">
-          Lớp hiển thị 3D
-        </div>
         <div className="flex flex-col gap-1">
           <label className="flex items-center gap-2 text-xs text-slate-300 px-0.5 cursor-pointer hover:text-white">
             <input
@@ -832,6 +988,15 @@ export const City3DViewer: React.FC = () => {
           <label className="flex items-center gap-2 text-xs text-slate-300 px-0.5 cursor-pointer hover:text-white">
             <input
               type="checkbox"
+              checked={showPlannedGhosts}
+              onChange={() => useMonitoringStore.getState().toggleLayer('ghosts')}
+              className="rounded bg-slate-800 border-slate-700 text-fuchsia-500 focus:ring-0"
+            />
+            Vị trí kế hoạch P(t)
+          </label>
+          <label className="flex items-center gap-2 text-xs text-slate-300 px-0.5 cursor-pointer hover:text-white">
+            <input
+              type="checkbox"
               checked={showTrails}
               onChange={() => useMonitoringStore.getState().toggleLayer('trails')}
               className="rounded bg-slate-800 border-slate-700 text-cyan-500 focus:ring-0"
@@ -856,6 +1021,8 @@ export const City3DViewer: React.FC = () => {
           <Eye className="w-3 h-3 text-cyan-400" />
           Cỡ UAV: {heroScaleMode ? 'Nổi bật (MVP)' : 'Gọn hơn'}
         </button>
+        </>
+        )}
       </div>
 
       {/* Bottom Interaction Hint */}
