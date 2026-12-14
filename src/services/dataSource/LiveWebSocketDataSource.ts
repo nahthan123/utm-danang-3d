@@ -14,9 +14,9 @@ export class LiveWebSocketDataSource implements IDataSource {
   private isIntentionallyClosed = false;
 
   constructor(serverUrl?: string) {
-    // Default fallback to environment variable or PX4/FastAPI localhost:8000/ws/telemetry
+    // Default fallback to environment variable or Khối 2 PX4 simulator localhost:8001/ws/telemetry
     const envUrl = typeof import.meta !== 'undefined' && import.meta.env ? (import.meta.env.VITE_WS_TELEMETRY_URL as string) : undefined;
-    this.serverUrl = serverUrl || envUrl || 'ws://localhost:8000/ws/telemetry';
+    this.serverUrl = serverUrl || envUrl || 'ws://localhost:8001/ws/telemetry';
   }
 
   public get isRunning(): boolean {

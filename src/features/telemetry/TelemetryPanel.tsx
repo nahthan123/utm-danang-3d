@@ -133,6 +133,27 @@ export const TelemetryPanel: React.FC = () => {
           {summary.departure_name} → {summary.destination_name}
         </div>
 
+        {(targetPlan.crew_member_name || targetPlan.assigned_certificate_code || targetPlan.uvin) && (
+          <div className="flex flex-wrap gap-1 text-[10px] font-mono">
+            {targetPlan.uvin && (
+              <span className="px-1.5 py-0.5 rounded bg-cyan-950/60 border border-cyan-800/70 text-cyan-300">
+                UVIN: {targetPlan.uvin}
+              </span>
+            )}
+            {targetPlan.crew_member_name && (
+              <span className="px-1.5 py-0.5 rounded bg-slate-950/80 border border-slate-700 text-slate-200">
+                Phi công: {targetPlan.crew_member_name}
+              </span>
+            )}
+            {targetPlan.assigned_certificate_code && (
+              <span className="px-1.5 py-0.5 rounded bg-emerald-950/60 border border-emerald-800/70 text-emerald-300">
+                CC: {targetPlan.assigned_certificate_code}
+                {targetPlan.assigned_certificate_type ? ` (${targetPlan.assigned_certificate_type})` : ''}
+              </span>
+            )}
+          </div>
+        )}
+
         <div className="grid grid-cols-3 gap-1.5 font-mono text-[10px]">
           <div className="bg-slate-950/70 p-1.5 rounded border border-slate-800">
             <span className="text-[9px] text-slate-500 block">THỜI LƯỢNG A→B</span>
@@ -983,7 +1004,7 @@ export const TelemetryPanel: React.FC = () => {
             className="flex items-center gap-1.5 text-left font-semibold text-slate-200 hover:text-white min-w-0"
           >
             <Send className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
-            <span className="truncate">Đầu ra gửi về Vương</span>
+            <span className="truncate">Đầu ra gửi về Khối 1 (UTM Ops)</span>
             <span className="px-1.5 py-0.2 rounded bg-slate-800 text-cyan-300 font-mono text-[10px]">
               {vuongOutboundLogs.length}
             </span>
@@ -1027,7 +1048,7 @@ export const TelemetryPanel: React.FC = () => {
               <div className="py-3 text-center text-[11px] text-slate-500">
                 {vuongOutboundEnabled
                   ? 'Đang chờ nhịp gửi kế tiếp (2s/lần)...'
-                  : 'Bật nút BẬT ở trên để gửi tiến độ & quyết định về Vương'}
+                  : 'Bật nút BẬT ở trên để gửi tiến độ & quyết định về Khối 1 (UTM Ops)'}
               </div>
             ) : (
               <div className="space-y-1.5">

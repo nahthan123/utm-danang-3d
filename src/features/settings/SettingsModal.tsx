@@ -81,30 +81,30 @@ const SettingsModalContent: React.FC = () => {
               type="text"
               value={inputWsUrl}
               onChange={(e) => setInputWsUrl(e.target.value)}
-              placeholder="ws://localhost:8000/ws/telemetry"
+              placeholder="ws://localhost:8001/ws/telemetry"
               className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-lg text-slate-100 font-mono focus:outline-none focus:border-cyan-500"
             />
             <p className="text-[11px] text-slate-500">
-              Nhập URL WebSocket nguồn phát mô phỏng trong mạng LAN hoặc localhost (vd: ws://localhost:8000/ws/telemetry cho PX4/FastAPI 10Hz, hoặc ws://192.168.1.x:8000/ws/telemetry). Tự động nhận chuẩn PX4 phẳng, ASTM F3411 và Gazebo ENU (x, y, z).
+              Nhập URL WebSocket nguồn phát mô phỏng Khối 2 trong mạng LAN hoặc localhost (vd: ws://localhost:8001/ws/telemetry cho PX4/FastAPI 10Hz, hoặc ws://192.168.1.x:8001/ws/telemetry). Tự động nhận chuẩn PX4 phẳng, ASTM F3411 và Gazebo ENU (x, y, z).
             </p>
           </div>
 
           {/* Telemetry Protocol Format */}
           <div className="space-y-1.5">
-            <label htmlFor="ops-ws-url" className="font-semibold text-slate-300">Kế hoạch bay từ UTM Ops</label>
+            <label htmlFor="ops-ws-url" className="font-semibold text-slate-300">Kế hoạch bay từ Khối 1 — UTM Ops (qua Backend Khối 4)</label>
             <input id="ops-ws-url" type="text" value={inputOpsWsUrl}
               onChange={(e) => setInputOpsWsUrl(e.target.value)}
               placeholder="ws://localhost:8000/ws/flight-plans"
               className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-lg text-slate-100 font-mono" />
             <p className="text-[11px] text-slate-500">
-              Kết nối ở chế độ LIVE để nhận lộ trình đã duyệt. Vị trí UAV lấy từ nguồn telemetry ở trên.
+              Khối 1 (:8080) gửi kế hoạch bay đã duyệt đồng thời sang Khối 2 (:8001) và Khối 4 (:8000). Khối 4 kết nối WS này ở chế độ LIVE để nhận lộ trình, còn vị trí UAV thực tế lấy từ Telemetry Khối 2 (:8001) ở trên.
             </p>
           </div>
 
           {/* Outbound Delivery to Vuong (HTTP POST) */}
           <div className="space-y-1.5">
             <label htmlFor="vuong-outbound-url" className="font-semibold text-slate-300">
-              Đầu ra gửi về Vương (HTTP POST)
+              Đầu ra gửi về Khối 1 — UTM Ops (HTTP POST)
             </label>
             <input
               id="vuong-outbound-url"
@@ -121,7 +121,7 @@ const SettingsModalContent: React.FC = () => {
                 onChange={(e) => setInputVuongEnabled(e.target.checked)}
                 className="rounded bg-slate-800 border-slate-700 text-emerald-500 focus:ring-0"
               />
-              <span>Tự động gửi tiến độ lộ trình (2s/lần) &amp; quyết định bay về Vương</span>
+              <span>Tự động gửi tiến độ lộ trình (2s/lần) &amp; quyết định bay về Khối 1 (UTM Ops)</span>
             </label>
           </div>
 

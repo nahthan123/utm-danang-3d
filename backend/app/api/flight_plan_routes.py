@@ -44,6 +44,13 @@ class OpsPlan(BaseModel):
     serialNumber: str = Field(min_length=1, max_length=255)
     operatorId: UUID
     droneType: Literal["MULTIROTOR", "FIXED_WING", "HYBRID"] | None = None
+    uvin: str | None = None
+    registrationStatus: Literal["PENDING", "APPROVED", "REJECTED", "REVOKED"] | None = None
+    crewMemberId: UUID | None = None
+    crewMemberName: str | None = None
+    assignedCertificateCode: str | None = None
+    assignedCertificateType: str | None = None
+    performanceProfile: dict[str, float | int | None] | None = None
     departureName: str | None = None
     destinationName: str | None = None
     startTime: AwareDatetime
@@ -136,7 +143,7 @@ def monitoring_plan(event: FlightPlanEvent) -> dict:
     )
     default_interval = int(os.getenv("UTM_SAMPLE_INTERVAL_S", "60"))
     sample_interval_s = min(3600, max(5, plan.sampleIntervalSeconds or default_interval))
-    return {
+    result = {
         "plan_id": str(plan.flightId), "uav_id": str(plan.droneId),
         "callsign": plan.serialNumber, "operator_id": str(plan.operatorId),
         "departure_time_utc": plan.startTime.isoformat(),
@@ -161,6 +168,21 @@ def monitoring_plan(event: FlightPlanEvent) -> dict:
         "source": "UTM_OPS", "departure_name": plan.departureName,
         "destination_name": plan.destinationName,
     }
+    if plan.droneType is not None:
+        result["drone_type"] = plan.droneType
+    if plan.uvin is not None:
+        result["uvin"] = plan.uvin
+    if plan.registrationStatus is not None:
+        result["registration_status"] = plan.registrationStatus
+    if plan.crewMemberId is not None:
+        result["crew_member_id"] = str(plan.crewMemberId)
+    if plan.crewMemberName is not None:
+        result["crew_member_name"] = plan.crewMemberName
+    if plan.assignedCertificateCode is not None:
+        result["assigned_certificate_code"] = plan.assignedCertificateCode
+    if plan.assignedCertificateType is not None:
+        result["assigned_certificate_type"] = plan.assignedCertificateType
+    return result
 
 
 def _interpolate_plan_dict(plan_dict: dict, target_dt: datetime) -> dict:

@@ -14,6 +14,7 @@ import {
   buildVuongProgressPayload,
   postToVuong,
 } from '../services/dispatch/VuongOutboundService';
+import { fetchKhoi1FlightPlans, resolveKhoi1PlansUrl } from '../services/dispatch/Khoi1SyncService';
 import { DANANG_RESTRICTED_ZONES } from '../data/danangAirspace';
 import { MOCK_FLIGHT_PLANS } from '../data/mockScenarios';
 import { resolveCommandsUrl } from '../utils/tunnelUrl';
@@ -139,7 +140,16 @@ const synchronizer = new TelemetrySynchronizer();
 let activeDataSource: IDataSource | null = null;
 let opsDataSource: LiveWebSocketDataSource | null = null;
 let livenessTimer: number | null = null;
+let livePlansTimer: number | null = null;
 let livenessTickCount = 0;
+
+function doesPlanMatchUav(plan: FlightPlan, uavId: string, callsign?: string): boolean {
+  return (
+    plan.uav_id === uavId ||
+    (Boolean(plan.callsign) && (plan.callsign === uavId || plan.callsign === callsign)) ||
+    (Boolean(plan.uvin) && (plan.uvin === uavId || plan.uvin === callsign))
+  );
+}
 
 // Initial flight plans map
 const initialPlansMap: Record<string, FlightPlan> = {};
@@ -527,6 +537,10 @@ export const useMonitoringStore = create<MonitoringStoreState>((set, get) => ({
 
     opsDataSource?.stop();
     opsDataSource = null;
+    if (livePlansTimer !== null) {
+      window.clearInterval(livePlansTimer);
+      livePlansTimer = null;
+    }
 
     set({
       mode: newMode,
@@ -571,6 +585,32 @@ export const useMonitoringStore = create<MonitoringStoreState>((set, get) => ({
         onConnectionChange: (status) => set({ opsConnectionStatus: status }),
         onError: () => set({ opsConnectionStatus: 'ERROR' }),
       });
+
+      if (import.meta.env.MODE !== 'test') {
+        const pullKhoi1Plans = () => {
+          const url = resolveKhoi1PlansUrl(get().vuongOutboundUrl);
+          void fetchKhoi1FlightPlans(url).then((plans) => {
+            if (plans.length === 0) return;
+            set((s) => {
+              if (s.mode !== 'LIVE') return {};
+              const merged = { ...s.flightPlans };
+              for (const plan of plans) {
+                const existing = merged[plan.plan_id];
+                merged[plan.plan_id] = existing
+                  ? {
+                      ...plan,
+                      ...existing,
+                      status: s.opsConnectionStatus === 'CONNECTED' ? existing.status : plan.status,
+                    }
+                  : plan;
+              }
+              return { flightPlans: merged };
+            });
+          });
+        };
+        pullKhoi1Plans();
+        livePlansTimer = window.setInterval(pullKhoi1Plans, 8000);
+      }
     }
   },
 
@@ -610,7 +650,7 @@ export const useMonitoringStore = create<MonitoringStoreState>((set, get) => ({
           (p) =>
             p.status !== 'CANCELLED' &&
             p.status !== 'COMPLETED' &&
-            (p.uav_id === uavId || (Boolean(p.callsign) && (p.callsign === uavId || p.callsign === callsign)))
+            doesPlanMatchUav(p, uavId, callsign)
         );
       };
       const flightPlan = findPlanForUav(validMsg.flight_plan_id, validMsg.uav_id, validMsg.callsign);
@@ -798,7 +838,7 @@ export const useMonitoringStore = create<MonitoringStoreState>((set, get) => ({
             (p) =>
               p.status !== 'CANCELLED' &&
               p.status !== 'COMPLETED' &&
-              (p.uav_id === uav.uav_id || (Boolean(p.callsign) && (p.callsign === uav.uav_id || p.callsign === uav.callsign)))
+              doesPlanMatchUav(p, uav.uav_id, uav.callsign)
           );
         const payload = buildVuongProgressPayload(uav, linkedPlan);
         const routeProgress = payload.routeProgress as {
@@ -844,6 +884,10 @@ export const useMonitoringStore = create<MonitoringStoreState>((set, get) => ({
     livenessTickCount = 0;
     opsDataSource?.stop();
     opsDataSource = null;
+    if (livePlansTimer !== null) {
+      window.clearInterval(livePlansTimer);
+      livePlansTimer = null;
+    }
     set({ opsConnectionStatus: 'DISCONNECTED' });
     if (activeDataSource) {
       activeDataSource.stop();
@@ -852,6 +896,10 @@ export const useMonitoringStore = create<MonitoringStoreState>((set, get) => ({
     if (livenessTimer) {
       window.clearInterval(livenessTimer);
       livenessTimer = null;
+    }
+    if (livePlansTimer !== null) {
+      window.clearInterval(livePlansTimer);
+      livePlansTimer = null;
     }
   },
 }));

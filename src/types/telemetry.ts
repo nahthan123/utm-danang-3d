@@ -19,7 +19,7 @@ export type UAVFlightStatus =
   | 'COMPLETED'
   | 'UNKNOWN';
 
-export type UAVType = 'MULTIROTOR' | 'FIXED_WING' | 'VTOL';
+export type UAVType = 'MULTIROTOR' | 'FIXED_WING' | 'VTOL' | 'HYBRID';
 
 /**
  * UAV Technical & Physical Performance Profile (Part 1 / Part 3 metadata)
@@ -110,6 +110,13 @@ export interface FlightPlan {
   uav_id: string;
   callsign: string;
   operator_id?: string;
+  uvin?: string | null;
+  registration_status?: 'PENDING' | 'APPROVED' | 'REJECTED' | 'REVOKED' | null;
+  drone_type?: UAVType | null;
+  crew_member_id?: string | null;
+  crew_member_name?: string | null;
+  assigned_certificate_code?: string | null;
+  assigned_certificate_type?: string | null;
   uav_profile?: UAVPerformanceProfile;
   departure_time_utc: string;
   estimated_arrival_time_utc: string;

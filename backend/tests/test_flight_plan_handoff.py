@@ -165,3 +165,39 @@ def test_out_of_danang_waypoints_are_mapped_into_danang_mvp_zone(client, event):
             assert 15.95 <= wp["latitude"] <= 16.20
             assert 108.10 <= wp["longitude"] <= 108.35
 
+
+def test_khoi1_crew_certificate_and_uvin_metadata_preserved(client, event):
+    enriched = deepcopy(event)
+    enriched["eventId"] = str(uuid4())
+    enriched["flightPlan"]["flightId"] = str(uuid4())
+    crew_id = str(uuid4())
+    enriched["flightPlan"].update(
+        droneType="HYBRID",
+        uvin="VN-UAV-DN-009",
+        registrationStatus="APPROVED",
+        crewMemberId=crew_id,
+        crewMemberName="Nguyen Van An",
+        assignedCertificateCode="CAAV-RPAS-2026-01",
+        assignedCertificateType="BVLOS",
+    )
+
+    with client.websocket_connect("/ws/flight-plans") as ws:
+        assert ws.receive_json() == {"type": "flight_plan.snapshot", "payload": []}
+        res = client.post(URL, headers=HEADERS, json=enriched)
+        assert res.status_code == 200
+        update = ws.receive_json()
+        plan = update["payload"]
+        assert plan["drone_type"] == "HYBRID"
+        assert plan["uvin"] == "VN-UAV-DN-009"
+        assert plan["registration_status"] == "APPROVED"
+        assert plan["crew_member_id"] == crew_id
+        assert plan["crew_member_name"] == "Nguyen Van An"
+        assert plan["assigned_certificate_code"] == "CAAV-RPAS-2026-01"
+        assert plan["assigned_certificate_type"] == "BVLOS"
+
+    stored = routes.get_store().get_plan(enriched["flightPlan"]["flightId"])
+    assert stored is not None
+    assert stored["uvin"] == "VN-UAV-DN-009"
+    assert stored["crew_member_name"] == "Nguyen Van An"
+
+

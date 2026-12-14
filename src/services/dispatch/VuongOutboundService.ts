@@ -128,6 +128,8 @@ export function buildVuongProgressPayload(
     flightId,
     droneId: uav.uav_id,
     callsign: uav.callsign || uav.uav_id,
+    ...(plan?.uvin ? { uvin: plan.uvin } : {}),
+    ...(plan?.crew_member_name ? { crewMemberName: plan.crew_member_name } : {}),
     currentPosition: {
       latitude: Number(uav.position.latitude.toFixed(6)),
       longitude: Number(uav.position.longitude.toFixed(6)),

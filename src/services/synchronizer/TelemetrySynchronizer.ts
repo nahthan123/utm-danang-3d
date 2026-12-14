@@ -49,7 +49,9 @@ export class TelemetrySynchronizer {
     const planMatchesUav = flightPlan
       ? flightPlan.uav_id === msg.uav_id ||
         (Boolean(flightPlan.callsign) &&
-          (flightPlan.callsign === msg.uav_id || flightPlan.callsign === msg.callsign))
+          (flightPlan.callsign === msg.uav_id || flightPlan.callsign === msg.callsign)) ||
+        (Boolean(flightPlan.uvin) &&
+          (flightPlan.uvin === msg.uav_id || flightPlan.uvin === msg.callsign))
       : false;
     if (flightPlan && (flightPlan.status === 'CANCELLED' || flightPlan.status === 'COMPLETED'
       || !planMatchesUav

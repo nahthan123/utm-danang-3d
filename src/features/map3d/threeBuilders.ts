@@ -72,9 +72,105 @@ function createGroundGridTexture(): THREE.CanvasTexture {
   const tex = new THREE.CanvasTexture(canvas);
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(16, 16);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
+}
+
+function createDaylightGroundTexture(): THREE.CanvasTexture {
+  const size = 1024;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+
+  ctx.fillStyle = '#6f7f6d';
+  ctx.fillRect(0, 0, size, size);
+
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.06)';
+  ctx.lineWidth = 1;
+  const step = 32;
+  for (let i = 0; i <= size; i += step) {
+    ctx.beginPath();
+    ctx.moveTo(i, 0);
+    ctx.lineTo(i, size);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(0, i);
+    ctx.lineTo(size, i);
+    ctx.stroke();
+  }
+
+  ctx.strokeStyle = 'rgba(45, 58, 46, 0.14)';
+  ctx.lineWidth = 2;
+  for (let i = 0; i <= size; i += 256) {
+    ctx.beginPath();
+    ctx.moveTo(i, 0);
+    ctx.lineTo(i, size);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(0, i);
+    ctx.lineTo(size, i);
+    ctx.stroke();
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+const REAL_MAP_ORIGIN = { latitude: 16.058021, longitude: 108.226705, altitude_m: 0 };
+
+function getRealMapWorldBounds() {
+  const anchor = wgs84ToThree(REAL_MAP_ORIGIN.latitude, REAL_MAP_ORIGIN.longitude, 0);
+  return {
+    minX: anchor.x - 2236,
+    maxX: anchor.x + 2236,
+    minZ: anchor.z - 2236,
+    maxZ: anchor.z + 2236,
+  };
+}
+
+function isInsideRealLodMapFootprint(worldX: number, worldZ: number, margin = 18): boolean {
+  const b = getRealMapWorldBounds();
+  return (
+    worldX >= b.minX - margin &&
+    worldX <= b.maxX + margin &&
+    worldZ >= b.minZ - margin &&
+    worldZ <= b.maxZ + margin
+  );
+}
+
+/**
+ * Splits a road polyline (in ENU) into sub-polylines outside the real 3D map rectangle
+ * so procedural road strips don't poke through real satellite terrain.
+ */
+function clipEnuPolylineOutsideRealMap(
+  points: { x: number; y: number }[],
+  b: { minX: number; maxX: number; minZ: number; maxZ: number }
+): { x: number; y: number }[][] {
+  const pieces: { x: number; y: number }[][] = [];
+  let current: { x: number; y: number }[] = [];
+
+  const isInside = (p: { x: number; y: number }) => {
+    const wz = -p.y;
+    return p.x > b.minX && p.x < b.maxX && wz > b.minZ && wz < b.maxZ;
+  };
+
+  for (let i = 0; i < points.length; i++) {
+    const p = points[i];
+    if (!isInside(p)) {
+      current.push(p);
+    } else if (current.length > 0) {
+      if (current.length >= 2) pieces.push(current);
+      current = [];
+    }
+  }
+  if (current.length >= 2) pieces.push(current);
+  return pieces;
 }
 
 function createVertiportTexture(accentHex: string): THREE.CanvasTexture {
@@ -298,24 +394,58 @@ export function buildDaNangCityEnvironment(): THREE.Group {
   const cityGroup = new THREE.Group();
   cityGroup.name = 'DANANG_3D_CITY';
 
-  // 1. Base terrain ground plane (14km x 14km)
+  const realBounds = getRealMapWorldBounds();
+
+  // 1. Base terrain ground plane (14km x 14km) with an exact cutout for the real LOD terrain
+  //    so lower coastal/river elevations (-7.2m..0m) render cleanly without being buried.
   const groundTex = createGroundGridTexture();
   const groundMat = new THREE.MeshStandardMaterial({
     map: groundTex,
     roughness: 0.92,
     metalness: 0.08,
   });
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(14000, 14000), groundMat);
+  const outerHalf = 7000;
+  const groundShape = new THREE.Shape();
+  groundShape.moveTo(-outerHalf, -outerHalf);
+  groundShape.lineTo(outerHalf, -outerHalf);
+  groundShape.lineTo(outerHalf, outerHalf);
+  groundShape.lineTo(-outerHalf, outerHalf);
+  groundShape.closePath();
+
+  // Shape Y maps to -worldZ after rotation.x = -Math.PI / 2
+  const holePath = new THREE.Path();
+  holePath.moveTo(realBounds.minX, -realBounds.maxZ);
+  holePath.lineTo(realBounds.maxX, -realBounds.maxZ);
+  holePath.lineTo(realBounds.maxX, -realBounds.minZ);
+  holePath.lineTo(realBounds.minX, -realBounds.minZ);
+  holePath.closePath();
+  groundShape.holes.push(holePath);
+
+  const groundGeo = new THREE.ShapeGeometry(groundShape);
+  const posAttr = groundGeo.attributes.position as THREE.BufferAttribute;
+  const uvArr = new Float32Array(posAttr.count * 2);
+  const tileSpanM = 14000 / 16;
+  for (let i = 0; i < posAttr.count; i++) {
+    uvArr[i * 2] = (posAttr.getX(i) + outerHalf) / tileSpanM;
+    uvArr[i * 2 + 1] = (posAttr.getY(i) + outerHalf) / tileSpanM;
+  }
+  groundGeo.setAttribute('uv', new THREE.BufferAttribute(uvArr, 2));
+
+  const ground = new THREE.Mesh(groundGeo, groundMat);
+  ground.name = 'OUTER_GROUND';
+  ground.userData.darkMap = groundTex;
+  ground.userData.daylightMap = createDaylightGroundTexture();
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = true;
   cityGroup.add(ground);
 
-  // 2. Beach coastline sand strip + East Sea (Biển Đông)
+  // 2. Beach coastline sand strip + East Sea (Biển Đông) shifted east of the 20 km² real map
   const beachGeo = new THREE.PlaneGeometry(220, 11000);
   const beachMat = new THREE.MeshStandardMaterial({ color: '#42392b', roughness: 0.95 });
   const beach = new THREE.Mesh(beachGeo, beachMat);
+  beach.name = 'OUTER_BEACH';
   beach.rotation.x = -Math.PI / 2;
-  beach.position.set(2520, 0.25, 0);
+  beach.position.set(2590, 0.25, 0);
   beach.receiveShadow = true;
   cityGroup.add(beach);
 
@@ -325,18 +455,19 @@ export function buildDaNangCityEnvironment(): THREE.Group {
     metalness: 0.45,
   });
   const sea = new THREE.Mesh(new THREE.PlaneGeometry(4600, 14000), seaMat);
+  sea.name = 'OUTER_SEA';
   sea.rotation.x = -Math.PI / 2;
   sea.position.set(4900, 0.4, 0);
   cityGroup.add(sea);
 
   // Da Nang Bay (North)
   const bay = new THREE.Mesh(new THREE.PlaneGeometry(7500, 2600), seaMat);
+  bay.name = 'OUTER_BAY';
   bay.rotation.x = -Math.PI / 2;
   bay.position.set(-400, 0.4, -5500);
   cityGroup.add(bay);
 
-  // 3. Han River curved water channel
-  const riverGeo = buildRibbonGeometry(DANANG_RIVER_CENTERLINE_ENU, 330, 0.65);
+  // 3. Han River curved water channel (clipped outside 20 km² real map so real river shows)
   const riverMat = new THREE.MeshStandardMaterial({
     color: '#0a3a5c',
     emissive: '#062038',
@@ -345,16 +476,21 @@ export function buildDaNangCityEnvironment(): THREE.Group {
     metalness: 0.55,
     side: THREE.DoubleSide,
   });
-  const river = new THREE.Mesh(riverGeo, riverMat);
-  cityGroup.add(river);
+  clipEnuPolylineOutsideRealMap(DANANG_RIVER_CENTERLINE_ENU, realBounds).forEach((pts) => {
+    const riverGeo = buildRibbonGeometry(pts, 330, 0.65);
+    const riverMesh = new THREE.Mesh(riverGeo, riverMat);
+    riverMesh.name = 'OUTER_RIVER';
+    cityGroup.add(riverMesh);
+  });
 
-  // 4. Da Nang Airport tarmac & runway deck visual inside SW quadrant
+  // 4. Da Nang Airport tarmac & runway deck visual (kept west of realBounds.minX)
   const airportPad = new THREE.Mesh(
-    new THREE.PlaneGeometry(2400, 3600),
+    new THREE.PlaneGeometry(1740, 3600),
     new THREE.MeshStandardMaterial({ color: '#141d2e', roughness: 0.9 })
   );
+  airportPad.name = 'OUTER_AIRPORT';
   airportPad.rotation.x = -Math.PI / 2;
-  airportPad.position.set(-2550, 0.35, 1900);
+  airportPad.position.set(-2880, 0.8, 1900);
   cityGroup.add(airportPad);
 
   for (const rxOffset of [-180, 180]) {
@@ -362,8 +498,9 @@ export function buildDaNangCityEnvironment(): THREE.Group {
       new THREE.PlaneGeometry(52, 2900),
       new THREE.MeshStandardMaterial({ color: '#1f2937', roughness: 0.75 })
     );
+    runway.name = 'OUTER_RUNWAY';
     runway.rotation.x = -Math.PI / 2;
-    runway.position.set(-2550 + rxOffset, 0.6, 1850);
+    runway.position.set(-2550 + rxOffset, 1.8, 1850);
     cityGroup.add(runway);
   }
 
@@ -374,17 +511,21 @@ export function buildDaNangCityEnvironment(): THREE.Group {
     side: THREE.DoubleSide,
   });
   DANANG_ROADS_ENU.forEach((road) => {
-    const roadMesh = new THREE.Mesh(buildRibbonGeometry(road.points, road.widthM, 0.9), roadMat);
-    roadMesh.receiveShadow = true;
-    cityGroup.add(roadMesh);
+    const pieces = clipEnuPolylineOutsideRealMap(road.points, realBounds);
+    pieces.forEach((pts) => {
+      const roadMesh = new THREE.Mesh(buildRibbonGeometry(pts, road.widthM, 0.9), roadMat);
+      roadMesh.name = 'OUTER_ROAD';
+      roadMesh.receiveShadow = true;
+      cityGroup.add(roadMesh);
 
-    const linePts = road.points.map((pt) => enuToThree(pt.x, pt.y, 1.35));
-    const lineGeo = new THREE.BufferGeometry().setFromPoints(linePts);
-    const centerLine = new THREE.Line(
-      lineGeo,
-      new THREE.LineBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.42 })
-    );
-    cityGroup.add(centerLine);
+      const linePts = pts.map((pt) => enuToThree(pt.x, pt.y, 1.35));
+      const lineGeo = new THREE.BufferGeometry().setFromPoints(linePts);
+      const centerLine = new THREE.Line(
+        lineGeo,
+        new THREE.LineBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.42 })
+      );
+      cityGroup.add(centerLine);
+    });
   });
 
   // 6. Mountain blocks (Son Tra & Ngu Hanh Son)
@@ -412,6 +553,7 @@ export function buildDaNangCityEnvironment(): THREE.Group {
   });
   DANANG_3D_BUILDINGS.forEach((bld) => {
     const pos = wgs84ToThree(bld.latitude, bld.longitude, 0);
+    if (isInsideRealLodMapFootprint(pos.x, pos.z)) return;
     const geo = new THREE.BoxGeometry(bld.widthM, bld.heightM, bld.depthM);
     const mat = new THREE.MeshStandardMaterial({
       color: bld.color,
@@ -438,7 +580,9 @@ export function buildDaNangCityEnvironment(): THREE.Group {
   });
 
   // 8. Secondary dense urban district buildings via InstancedMesh (high 60fps performance)
-  const urbanBlocks = generateUrbanDistrictBlocks();
+  const urbanBlocks = generateUrbanDistrictBlocks().filter(
+    (b) => !isInsideRealLodMapFootprint(b.x, -b.y)
+  );
   if (urbanBlocks.length > 0) {
     const unitBox = new THREE.BoxGeometry(1, 1, 1);
     const instMat = new THREE.MeshStandardMaterial({
@@ -495,7 +639,10 @@ export function buildDaNangCityEnvironment(): THREE.Group {
   }
 
   // 8b. Waterfront & Coastal Green Parks + Low-Poly Trees
-  const totalTrees = DANANG_PARKS_ENU.reduce((acc, p) => acc + p.treeCount, 0);
+  const visibleParks = DANANG_PARKS_ENU.filter(
+    (p) => !isInsideRealLodMapFootprint(p.x, -p.y, 20)
+  );
+  const totalTrees = visibleParks.reduce((acc, p) => acc + p.treeCount, 0);
   if (totalTrees > 0) {
     const trunkGeo = new THREE.CylinderGeometry(0.9, 1.3, 5.5, 6);
     const trunkMat = new THREE.MeshStandardMaterial({ color: '#5c4033', roughness: 0.9 });
@@ -507,7 +654,7 @@ export function buildDaNangCityEnvironment(): THREE.Group {
     const treeDummy = new THREE.Object3D();
     let treeIdx = 0;
 
-    DANANG_PARKS_ENU.forEach((park, pIdx) => {
+    visibleParks.forEach((park, pIdx) => {
       const parkPos = enuToThree(park.x, park.y, 0.75);
       const parkPad = new THREE.Mesh(
         new THREE.BoxGeometry(park.widthM, 0.7, park.depthM),
@@ -544,14 +691,20 @@ export function buildDaNangCityEnvironment(): THREE.Group {
     cityGroup.add(trunks, crowns);
   }
 
-  // 9. 4 Iconic Han River Bridges
+  // 9. Iconic Han River Bridges outside the 20 km² real 3D map (real Cầu Rồng is inside the map)
   DANANG_3D_BRIDGES.forEach((bridge) => {
+    const start = wgs84ToThree(bridge.startLat, bridge.startLon, 0);
+    const end = wgs84ToThree(bridge.endLat, bridge.endLon, 0);
+    const midX = (start.x + end.x) * 0.5;
+    const midZ = (start.z + end.z) * 0.5;
+    if (isInsideRealLodMapFootprint(midX, midZ, 50)) return;
     cityGroup.add(buildArchitecturalBridge(bridge));
   });
 
   // 10. Vertiport Landing Pads ("H")
   DANANG_VERTIPORT_PADS.forEach((pad) => {
     const pos = wgs84ToThree(pad.latitude, pad.longitude, 0);
+    if (isInsideRealLodMapFootprint(pos.x, pos.z, 10)) return;
     const padTex = createVertiportTexture(pad.color);
     const padCylinder = new THREE.Mesh(
       new THREE.CylinderGeometry(pad.radiusM, pad.radiusM * 1.08, 2.5, 24),
@@ -652,7 +805,7 @@ export function buildArticulatedUav(uavId: string, uavType: UAVType | undefined,
     propGroup.add(blade, disc);
     root.add(propGroup);
     rotors.push(propGroup);
-  } else if (uavType === 'VTOL') {
+  } else if (uavType === 'VTOL' || uavType === 'HYBRID') {
     const fuselage = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.22, 2.0, 12), bodyMat);
     fuselage.rotation.x = Math.PI / 2;
     fuselage.castShadow = true;

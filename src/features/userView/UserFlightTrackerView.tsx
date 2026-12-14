@@ -168,8 +168,10 @@ export const UserFlightTrackerView: React.FC<UserFlightTrackerViewProps> = ({
     return (
       allLive.find(
         (u) =>
-          !u.flight_plan_id &&
-          (u.uav_id === activePlan.uav_id || u.uav_id === activePlan.callsign)
+          (!u.flight_plan_id || u.flight_plan_id.startsWith('REG-') || activePlan.status === 'ACTIVE') &&
+          (u.uav_id === activePlan.uav_id ||
+            u.uav_id === activePlan.callsign ||
+            (Boolean(activePlan.uvin) && (u.uav_id === activePlan.uvin || u.callsign === activePlan.uvin)))
       ) || null
     );
   }, [activePlan, isStopped, uavStates]);

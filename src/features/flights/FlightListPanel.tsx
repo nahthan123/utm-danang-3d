@@ -55,6 +55,8 @@ export const FlightListPanel: React.FC = () => {
       plan.plan_id.toLowerCase().includes(q) ||
       plan.callsign.toLowerCase().includes(q) ||
       plan.uav_id.toLowerCase().includes(q) ||
+      (plan.uvin || '').toLowerCase().includes(q) ||
+      (plan.crew_member_name || '').toLowerCase().includes(q) ||
       (plan.departure_name || '').toLowerCase().includes(q) ||
       (plan.destination_name || '').toLowerCase().includes(q)
     );
@@ -252,7 +254,8 @@ export const FlightListPanel: React.FC = () => {
               (u) =>
                 u.flight_plan_id === plan.plan_id ||
                 u.uav_id === plan.uav_id ||
-                (Boolean(plan.callsign) && (plan.callsign === u.uav_id || plan.callsign === u.callsign))
+                (Boolean(plan.callsign) && (plan.callsign === u.uav_id || plan.callsign === u.callsign)) ||
+                (Boolean(plan.uvin) && (plan.uvin === u.uav_id || plan.uvin === u.callsign))
             );
             return (
               <button
