@@ -1,0 +1,878 @@
+{
+  "name": "DaNang_20km2_36Tile_LOD",
+  "originWgs84": {
+    "latitude": 16.058021,
+    "longitude": 108.226705,
+    "altitude_m": 0
+  },
+  "groundOffsetY": 0.0,
+  "overviewFile": "overview.glb",
+  "overviewSizeBytes": 2840160,
+  "overviewTriangles": 39427,
+  "cells": [
+    {
+      "id": "cell_0_0",
+      "col": 0,
+      "row": 0,
+      "file": "chunks/cell_0_0.glb",
+      "sizeBytes": 2281576,
+      "triangles": 35312,
+      "buildings": 1753,
+      "centerLocal": [
+        -1855.25,
+        23.76,
+        -1852.46
+      ],
+      "boundsMin": [
+        -2238.48,
+        2.85,
+        -2236.8
+      ],
+      "boundsMax": [
+        -1472.02,
+        44.67,
+        -1468.12
+      ]
+    },
+    {
+      "id": "cell_0_1",
+      "col": 0,
+      "row": 1,
+      "file": "chunks/cell_0_1.glb",
+      "sizeBytes": 2799156,
+      "triangles": 42687,
+      "buildings": 2282,
+      "centerLocal": [
+        -1862.17,
+        19.13,
+        -1120.05
+      ],
+      "boundsMin": [
+        -2238.63,
+        5.03,
+        -1503.7
+      ],
+      "boundsMax": [
+        -1485.71,
+        33.23,
+        -736.41
+      ]
+    },
+    {
+      "id": "cell_0_2",
+      "col": 0,
+      "row": 2,
+      "file": "chunks/cell_0_2.glb",
+      "sizeBytes": 2028896,
+      "triangles": 31059,
+      "buildings": 1657,
+      "centerLocal": [
+        -1859.86,
+        55.49,
+        -371.69
+      ],
+      "boundsMin": [
+        -2235.99,
+        4.09,
+        -761.01
+      ],
+      "boundsMax": [
+        -1483.73,
+        106.89,
+        17.63
+      ]
+    },
+    {
+      "id": "cell_0_3",
+      "col": 0,
+      "row": 3,
+      "file": "chunks/cell_0_3.glb",
+      "sizeBytes": 1679956,
+      "triangles": 26362,
+      "buildings": 1226,
+      "centerLocal": [
+        -1860.25,
+        33.2,
+        380.35
+      ],
+      "boundsMin": [
+        -2238.13,
+        5.62,
+        -9.24
+      ],
+      "boundsMax": [
+        -1482.36,
+        60.77,
+        769.95
+      ]
+    },
+    {
+      "id": "cell_0_4",
+      "col": 0,
+      "row": 4,
+      "file": "chunks/cell_0_4.glb",
+      "sizeBytes": 1353556,
+      "triangles": 21692,
+      "buildings": 906,
+      "centerLocal": [
+        -1859.22,
+        22.06,
+        1116.17
+      ],
+      "boundsMin": [
+        -2236.67,
+        5.49,
+        728.67
+      ],
+      "boundsMax": [
+        -1481.77,
+        38.63,
+        1503.67
+      ]
+    },
+    {
+      "id": "cell_0_5",
+      "col": 0,
+      "row": 5,
+      "file": "chunks/cell_0_5.glb",
+      "sizeBytes": 1488144,
+      "triangles": 23306,
+      "buildings": 1139,
+      "centerLocal": [
+        -1859.99,
+        29.91,
+        1860.08
+      ],
+      "boundsMin": [
+        -2236.03,
+        4.4,
+        1483.93
+      ],
+      "boundsMax": [
+        -1483.95,
+        55.41,
+        2236.24
+      ]
+    },
+    {
+      "id": "cell_1_0",
+      "col": 1,
+      "row": 0,
+      "file": "chunks/cell_1_0.glb",
+      "sizeBytes": 2105836,
+      "triangles": 33182,
+      "buildings": 1631,
+      "centerLocal": [
+        -1118.99,
+        46.11,
+        -1855.39
+      ],
+      "boundsMin": [
+        -1500.33,
+        4.63,
+        -2236.55
+      ],
+      "boundsMax": [
+        -737.66,
+        87.58,
+        -1474.23
+      ]
+    },
+    {
+      "id": "cell_1_1",
+      "col": 1,
+      "row": 1,
+      "file": "chunks/cell_1_1.glb",
+      "sizeBytes": 2304636,
+      "triangles": 36141,
+      "buildings": 1836,
+      "centerLocal": [
+        -1115.67,
+        37.23,
+        -1121.52
+      ],
+      "boundsMin": [
+        -1493.8,
+        6.06,
+        -1508.07
+      ],
+      "boundsMax": [
+        -737.55,
+        68.4,
+        -734.97
+      ]
+    },
+    {
+      "id": "cell_1_2",
+      "col": 1,
+      "row": 2,
+      "file": "chunks/cell_1_2.glb",
+      "sizeBytes": 2706816,
+      "triangles": 41166,
+      "buildings": 2245,
+      "centerLocal": [
+        -1116.09,
+        46.55,
+        -374.2
+      ],
+      "boundsMin": [
+        -1497.44,
+        5.97,
+        -753.06
+      ],
+      "boundsMax": [
+        -734.73,
+        87.14,
+        4.66
+      ]
+    },
+    {
+      "id": "cell_1_3",
+      "col": 1,
+      "row": 3,
+      "file": "chunks/cell_1_3.glb",
+      "sizeBytes": 2815432,
+      "triangles": 43074,
+      "buildings": 2241,
+      "centerLocal": [
+        -1124.26,
+        26.04,
+        371.73
+      ],
+      "boundsMin": [
+        -1508.49,
+        7.1,
+        -8.12
+      ],
+      "boundsMax": [
+        -740.03,
+        44.97,
+        751.58
+      ]
+    },
+    {
+      "id": "cell_1_4",
+      "col": 1,
+      "row": 4,
+      "file": "chunks/cell_1_4.glb",
+      "sizeBytes": 1365232,
+      "triangles": 21514,
+      "buildings": 1016,
+      "centerLocal": [
+        -1115.01,
+        29.83,
+        1119.79
+      ],
+      "boundsMin": [
+        -1499.47,
+        3.75,
+        740.57
+      ],
+      "boundsMax": [
+        -730.54,
+        55.92,
+        1499.01
+      ]
+    },
+    {
+      "id": "cell_1_5",
+      "col": 1,
+      "row": 5,
+      "file": "chunks/cell_1_5.glb",
+      "sizeBytes": 2250468,
+      "triangles": 34920,
+      "buildings": 1746,
+      "centerLocal": [
+        -1118.11,
+        21.26,
+        1860.54
+      ],
+      "boundsMin": [
+        -1499.71,
+        4.78,
+        1484.39
+      ],
+      "boundsMax": [
+        -736.51,
+        37.75,
+        2236.69
+      ]
+    },
+    {
+      "id": "cell_2_0",
+      "col": 2,
+      "row": 0,
+      "file": "chunks/cell_2_0.glb",
+      "sizeBytes": 1032420,
+      "triangles": 17101,
+      "buildings": 752,
+      "centerLocal": [
+        -380.63,
+        84.62,
+        -1861.49
+      ],
+      "boundsMin": [
+        -761.1,
+        -0.05,
+        -2236.0
+      ],
+      "boundsMax": [
+        -0.17,
+        169.29,
+        -1486.98
+      ]
+    },
+    {
+      "id": "cell_2_1",
+      "col": 2,
+      "row": 1,
+      "file": "chunks/cell_2_1.glb",
+      "sizeBytes": 1501284,
+      "triangles": 24725,
+      "buildings": 1103,
+      "centerLocal": [
+        -396.4,
+        57.13,
+        -1114.21
+      ],
+      "boundsMin": [
+        -792.64,
+        -0.05,
+        -1500.6
+      ],
+      "boundsMax": [
+        -0.17,
+        114.3,
+        -727.83
+      ]
+    },
+    {
+      "id": "cell_2_2",
+      "col": 2,
+      "row": 2,
+      "file": "chunks/cell_2_2.glb",
+      "sizeBytes": 1286424,
+      "triangles": 20079,
+      "buildings": 1000,
+      "centerLocal": [
+        -378.65,
+        52.79,
+        -372.25
+      ],
+      "boundsMin": [
+        -757.12,
+        -0.01,
+        -754.07
+      ],
+      "boundsMax": [
+        -0.17,
+        105.58,
+        9.58
+      ]
+    },
+    {
+      "id": "cell_2_3",
+      "col": 2,
+      "row": 3,
+      "file": "chunks/cell_2_3.glb",
+      "sizeBytes": 925352,
+      "triangles": 14570,
+      "buildings": 731,
+      "centerLocal": [
+        -374.7,
+        37.59,
+        370.29
+      ],
+      "boundsMin": [
+        -749.22,
+        -0.01,
+        -7.91
+      ],
+      "boundsMax": [
+        -0.17,
+        75.18,
+        748.48
+      ]
+    },
+    {
+      "id": "cell_2_4",
+      "col": 2,
+      "row": 4,
+      "file": "chunks/cell_2_4.glb",
+      "sizeBytes": 822512,
+      "triangles": 13119,
+      "buildings": 633,
+      "centerLocal": [
+        -373.68,
+        25.89,
+        1116.32
+      ],
+      "boundsMin": [
+        -754.02,
+        -0.01,
+        732.54
+      ],
+      "boundsMax": [
+        6.65,
+        51.79,
+        1500.1
+      ]
+    },
+    {
+      "id": "cell_2_5",
+      "col": 2,
+      "row": 5,
+      "file": "chunks/cell_2_5.glb",
+      "sizeBytes": 1197960,
+      "triangles": 18968,
+      "buildings": 879,
+      "centerLocal": [
+        -373.79,
+        33.78,
+        1859.52
+      ],
+      "boundsMin": [
+        -756.77,
+        -0.0,
+        1483.05
+      ],
+      "boundsMax": [
+        9.19,
+        67.57,
+        2236.0
+      ]
+    },
+    {
+      "id": "cell_3_0",
+      "col": 3,
+      "row": 0,
+      "file": "chunks/cell_3_0.glb",
+      "sizeBytes": 895772,
+      "triangles": 14173,
+      "buildings": 700,
+      "centerLocal": [
+        404.72,
+        64.82,
+        -1858.37
+      ],
+      "boundsMin": [
+        0.17,
+        -0.01,
+        -2236.0
+      ],
+      "boundsMax": [
+        809.28,
+        129.65,
+        -1480.75
+      ]
+    },
+    {
+      "id": "cell_3_1",
+      "col": 3,
+      "row": 1,
+      "file": "chunks/cell_3_1.glb",
+      "sizeBytes": 1037408,
+      "triangles": 16292,
+      "buildings": 829,
+      "centerLocal": [
+        379.03,
+        83.38,
+        -1139.15
+      ],
+      "boundsMin": [
+        0.17,
+        -0.03,
+        -1553.75
+      ],
+      "boundsMax": [
+        757.89,
+        166.79,
+        -724.55
+      ]
+    },
+    {
+      "id": "cell_3_2",
+      "col": 3,
+      "row": 2,
+      "file": "chunks/cell_3_2.glb",
+      "sizeBytes": 5071384,
+      "triangles": 55190,
+      "buildings": 606,
+      "centerLocal": [
+        273.0,
+        20.95,
+        -359.07
+      ],
+      "boundsMin": [
+        -205.89,
+        -20.79,
+        -751.22
+      ],
+      "boundsMax": [
+        751.89,
+        62.69,
+        33.08
+      ]
+    },
+    {
+      "id": "cell_3_3",
+      "col": 3,
+      "row": 3,
+      "file": "chunks/cell_3_3.glb",
+      "sizeBytes": 516608,
+      "triangles": 8397,
+      "buildings": 407,
+      "centerLocal": [
+        377.16,
+        41.67,
+        335.37
+      ],
+      "boundsMin": [
+        0.17,
+        -0.01,
+        -74.42
+      ],
+      "boundsMax": [
+        754.15,
+        83.36,
+        745.17
+      ]
+    },
+    {
+      "id": "cell_3_4",
+      "col": 3,
+      "row": 4,
+      "file": "chunks/cell_3_4.glb",
+      "sizeBytes": 105484,
+      "triangles": 2238,
+      "buildings": 67,
+      "centerLocal": [
+        368.01,
+        36.42,
+        1118.0
+      ],
+      "boundsMin": [
+        -24.0,
+        -0.01,
+        745.5
+      ],
+      "boundsMax": [
+        760.01,
+        72.85,
+        1490.5
+      ]
+    },
+    {
+      "id": "cell_3_5",
+      "col": 3,
+      "row": 5,
+      "file": "chunks/cell_3_5.glb",
+      "sizeBytes": 190732,
+      "triangles": 3715,
+      "buildings": 94,
+      "centerLocal": [
+        372.67,
+        15.36,
+        1863.41
+      ],
+      "boundsMin": [
+        0.17,
+        -0.01,
+        1490.83
+      ],
+      "boundsMax": [
+        745.17,
+        30.73,
+        2236.0
+      ]
+    },
+    {
+      "id": "cell_4_0",
+      "col": 4,
+      "row": 0,
+      "file": "chunks/cell_4_0.glb",
+      "sizeBytes": 830488,
+      "triangles": 12934,
+      "buildings": 698,
+      "centerLocal": [
+        1088.61,
+        34.5,
+        -1860.94
+      ],
+      "boundsMin": [
+        682.71,
+        5.33,
+        -2236.0
+      ],
+      "boundsMax": [
+        1494.5,
+        63.67,
+        -1485.89
+      ]
+    },
+    {
+      "id": "cell_4_1",
+      "col": 4,
+      "row": 1,
+      "file": "chunks/cell_4_1.glb",
+      "sizeBytes": 1471900,
+      "triangles": 22965,
+      "buildings": 1175,
+      "centerLocal": [
+        1117.5,
+        45.16,
+        -1121.82
+      ],
+      "boundsMin": [
+        738.55,
+        5.48,
+        -1503.02
+      ],
+      "boundsMax": [
+        1496.44,
+        84.85,
+        -740.63
+      ]
+    },
+    {
+      "id": "cell_4_2",
+      "col": 4,
+      "row": 2,
+      "file": "chunks/cell_4_2.glb",
+      "sizeBytes": 1981892,
+      "triangles": 30321,
+      "buildings": 1675,
+      "centerLocal": [
+        1114.16,
+        56.05,
+        -361.29
+      ],
+      "boundsMin": [
+        731.31,
+        4.72,
+        -750.68
+      ],
+      "boundsMax": [
+        1497.01,
+        107.38,
+        28.09
+      ]
+    },
+    {
+      "id": "cell_4_3",
+      "col": 4,
+      "row": 3,
+      "file": "chunks/cell_4_3.glb",
+      "sizeBytes": 2489396,
+      "triangles": 39230,
+      "buildings": 2226,
+      "centerLocal": [
+        1114.28,
+        27.56,
+        398.63
+      ],
+      "boundsMin": [
+        727.85,
+        3.94,
+        -6.96
+      ],
+      "boundsMax": [
+        1500.71,
+        51.19,
+        804.23
+      ]
+    },
+    {
+      "id": "cell_4_4",
+      "col": 4,
+      "row": 4,
+      "file": "chunks/cell_4_4.glb",
+      "sizeBytes": 1279868,
+      "triangles": 20114,
+      "buildings": 987,
+      "centerLocal": [
+        1120.19,
+        32.33,
+        1117.46
+      ],
+      "boundsMin": [
+        738.93,
+        -0.01,
+        730.21
+      ],
+      "boundsMax": [
+        1501.44,
+        64.66,
+        1504.71
+      ]
+    },
+    {
+      "id": "cell_4_5",
+      "col": 4,
+      "row": 5,
+      "file": "chunks/cell_4_5.glb",
+      "sizeBytes": 770864,
+      "triangles": 12244,
+      "buildings": 626,
+      "centerLocal": [
+        1124.12,
+        18.24,
+        1860.04
+      ],
+      "boundsMin": [
+        745.5,
+        -0.01,
+        1484.08
+      ],
+      "boundsMax": [
+        1502.75,
+        36.49,
+        2236.0
+      ]
+    },
+    {
+      "id": "cell_5_0",
+      "col": 5,
+      "row": 0,
+      "file": "chunks/cell_5_0.glb",
+      "sizeBytes": 677876,
+      "triangles": 10561,
+      "buildings": 595,
+      "centerLocal": [
+        1848.47,
+        57.05,
+        -1857.66
+      ],
+      "boundsMin": [
+        1461.1,
+        -0.01,
+        -2236.0
+      ],
+      "boundsMax": [
+        2235.83,
+        114.11,
+        -1479.32
+      ]
+    },
+    {
+      "id": "cell_5_1",
+      "col": 5,
+      "row": 1,
+      "file": "chunks/cell_5_1.glb",
+      "sizeBytes": 754860,
+      "triangles": 11838,
+      "buildings": 633,
+      "centerLocal": [
+        1856.41,
+        97.11,
+        -1119.54
+      ],
+      "boundsMin": [
+        1476.99,
+        -0.02,
+        -1503.7
+      ],
+      "boundsMax": [
+        2235.83,
+        194.24,
+        -735.37
+      ]
+    },
+    {
+      "id": "cell_5_2",
+      "col": 5,
+      "row": 2,
+      "file": "chunks/cell_5_2.glb",
+      "sizeBytes": 1288584,
+      "triangles": 20075,
+      "buildings": 1066,
+      "centerLocal": [
+        1861.03,
+        32.48,
+        -371.53
+      ],
+      "boundsMin": [
+        1486.23,
+        -0.02,
+        -752.8
+      ],
+      "boundsMax": [
+        2235.83,
+        64.99,
+        9.73
+      ]
+    },
+    {
+      "id": "cell_5_3",
+      "col": 5,
+      "row": 3,
+      "file": "chunks/cell_5_3.glb",
+      "sizeBytes": 1644768,
+      "triangles": 25503,
+      "buildings": 1372,
+      "centerLocal": [
+        1855.04,
+        88.4,
+        381.27
+      ],
+      "boundsMin": [
+        1474.06,
+        1.0,
+        -23.53
+      ],
+      "boundsMax": [
+        2236.01,
+        175.8,
+        786.07
+      ]
+    },
+    {
+      "id": "cell_5_4",
+      "col": 5,
+      "row": 4,
+      "file": "chunks/cell_5_4.glb",
+      "sizeBytes": 1729408,
+      "triangles": 26335,
+      "buildings": 1543,
+      "centerLocal": [
+        1856.66,
+        29.23,
+        1128.78
+      ],
+      "boundsMin": [
+        1477.31,
+        4.55,
+        735.75
+      ],
+      "boundsMax": [
+        2236.02,
+        53.9,
+        1521.8
+      ]
+    },
+    {
+      "id": "cell_5_5",
+      "col": 5,
+      "row": 5,
+      "file": "chunks/cell_5_5.glb",
+      "sizeBytes": 1752564,
+      "triangles": 27224,
+      "buildings": 1383,
+      "centerLocal": [
+        1858.06,
+        31.15,
+        1853.37
+      ],
+      "boundsMin": [
+        1480.09,
+        4.66,
+        1470.75
+      ],
+      "boundsMax": [
+        2236.03,
+        57.64,
+        2236.0
+      ]
+    }
+  ]
+}

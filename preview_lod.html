@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <title>Map 3D Đà Nẵng 20 km² LOD (36 Ô)</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #c8e4f8;
+      color: #f8fafc;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      overflow: hidden;
+      height: 100vh;
+      user-select: none;
+    }
+    #hud {
+      position: fixed;
+      top: 14px;
+      left: 14px;
+      z-index: 10;
+      width: 325px;
+      background: rgba(10, 16, 30, 0.88);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(71, 85, 105, 0.7);
+      padding: 12px 14px;
+      border-radius: 12px;
+      font-size: 12px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    }
+    .row { display: flex; justify-content: space-between; align-items: center; margin-top: 6px; }
+    .title { font-weight: 700; font-size: 13px; color: #f8fafc; }
+    .badge {
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-family: ui-monospace, monospace;
+      font-weight: 700;
+      font-size: 11px;
+      background: rgba(16, 185, 129, 0.2);
+      border: 1px solid rgba(16, 185, 129, 0.55);
+      color: #6ee7b7;
+    }
+    .panel {
+      margin-top: 9px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(51, 65, 85, 0.7);
+      font-family: ui-monospace, monospace;
+      font-size: 11px;
+    }
+    .panel .row:first-child { margin-top: 0; }
+    .muted { color: #94a3b8; }
+    .val { color: #e2e8f0; font-weight: 600; }
+    .val.cyan { color: #38bdf8; }
+    .val.green { color: #4ade80; }
+    .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 9px; }
+    button {
+      cursor: pointer;
+      border-radius: 7px;
+      padding: 7px 8px;
+      font-size: 11.5px;
+      font-weight: 600;
+      border: 1px solid #334155;
+      background: #1e293b;
+      color: #e2e8f0;
+      transition: background 0.15s;
+    }
+    button:hover { background: #334155; }
+    button.primary {
+      background: rgba(8, 145, 178, 0.35);
+      border-color: rgba(34, 211, 238, 0.55);
+      color: #cffafe;
+    }
+    button.primary:hover { background: rgba(8, 145, 178, 0.55); }
+    button.full { grid-column: 1 / -1; }
+    #hint {
+      position: fixed;
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(10, 16, 30, 0.82);
+      border: 1px solid rgba(51, 65, 85, 0.8);
+      font-size: 11px;
+      color: #cbd5e1;
+      pointer-events: none;
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="hud">
+    <div class="row" style="margin-top:0">
+      <span class="title">Đà Nẵng 3D LOD (20 km² • 36 Ô)</span>
+      <span class="badge" id="fps">-- FPS</span>
+    </div>
+    <div class="panel">
+      <div class="row">
+        <span class="muted">Trạng thái LOD:</span>
+        <span class="val cyan" id="lod-status">Đang tải overview...</span>
+      </div>
+      <div class="row">
+        <span class="muted">Khoảng cách / Cao cam:</span>
+        <span class="val" id="cam-dist">-- m</span>
+      </div>
+      <div class="row">
+        <span class="muted">Draw calls / Tris:</span>
+        <span class="val" id="render-stats">-- / --</span>
+      </div>
+      <div class="row">
+        <span class="muted">Cache HD (LRU ≤ 12):</span>
+        <span class="val" id="cached-cells">0/36 ô</span>
+      </div>
+    </div>
+    <div class="btns">
+      <button id="btn-far">Toàn cảnh 20 km²</button>
+      <button id="btn-near" class="primary">Cận cảnh Cầu Rồng</button>
+      <button id="btn-theme" class="full">Nền: Ban ngày thực tế</button>
+    </div>
+  </div>
+
+  <div id="hint">Chuột trái: Xoay 360° • Chuột phải: Dịch chuyển • Con lăn: Zoom (chống xuyên xuống đất)</div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+    THREE.Cache.enabled = true;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color('#c8e4f8');
+    scene.fog = new THREE.FogExp2('#c8e4f8', 0.000085);
+
+    const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 2, 24000);
+    camera.position.set(-480, 310, 580);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 0.96;
+    document.body.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.08;
+    controls.screenSpacePanning = false;
+    controls.minPolarAngle = 0.08;
+    controls.maxPolarAngle = Math.PI / 2 - 0.06;
+    controls.minDistance = 12;
+    controls.maxDistance = 6200;
+
+    const hemi = new THREE.HemisphereLight('#f8fafc', '#64748b', 1.15);
+    scene.add(hemi);
+    const sun = new THREE.DirectionalLight('#fffbeb', 1.65);
+    sun.position.set(1100, 1750, 750);
+    scene.add(sun);
+
+    const groundMat = new THREE.MeshStandardMaterial({ color: '#6f7f6d', roughness: 0.98, metalness: 0.0 });
+    const outerGround = new THREE.Mesh(new THREE.PlaneGeometry(18000, 18000), groundMat);
+    outerGround.rotation.x = -Math.PI / 2;
+    outerGround.position.y = -0.3;
+    scene.add(outerGround);
+
+    const mapRoot = new THREE.Group();
+    scene.add(mapRoot);
+
+    const maxAnisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    let currentTheme = 'DAYLIGHT';
+
+    function applyMaterialTheme(mat, theme) {
+      if (!mat || !mat.isMeshStandardMaterial) return;
+      if (!mat.userData.origColor) mat.userData.origColor = mat.color.clone();
+      const name = mat.name || '';
+      const isAerial = name.startsWith('aerial_') || Boolean(mat.map);
+      const isCauRong = name === 'landmark_cau_rong';
+
+      if (mat.map) {
+        mat.map.colorSpace = THREE.SRGBColorSpace;
+        mat.map.anisotropy = maxAnisotropy;
+        mat.map.needsUpdate = true;
+      }
+
+      if (theme === 'DARK') {
+        if (isAerial) {
+          mat.color.set('#849bb8');
+          mat.roughness = 0.92;
+          mat.metalness = 0.04;
+        } else if (isCauRong) {
+          mat.color.set('#f59e0b');
+          mat.emissive.set('#78350f');
+          mat.emissiveIntensity = 0.25;
+          mat.roughness = 0.45;
+          mat.metalness = 0.35;
+        } else {
+          const orig = mat.userData.origColor;
+          const luma = orig.r * 0.299 + orig.g * 0.587 + orig.b * 0.114;
+          mat.color.set(luma < 0.78 ? '#28364b' : luma < 0.85 ? '#334155' : '#475569');
+          mat.emissive.setHex(0x000000);
+          mat.emissiveIntensity = 0;
+          mat.roughness = 0.76;
+          mat.metalness = 0.16;
+        }
+      } else {
+        if (isAerial) {
+          mat.color.set('#ffffff');
+          mat.roughness = 0.9;
+          mat.metalness = 0.02;
+        } else if (isCauRong) {
+          mat.color.set('#eab308');
+          mat.emissive.setHex(0x000000);
+          mat.emissiveIntensity = 0;
+          mat.roughness = 0.5;
+          mat.metalness = 0.3;
+        } else {
+          mat.color.copy(mat.userData.origColor);
+          mat.emissive.setHex(0x000000);
+          mat.emissiveIntensity = 0;
+          mat.roughness = 0.82;
+          mat.metalness = 0.05;
+        }
+      }
+      mat.needsUpdate = true;
+    }
+
+    function styleScene(root) {
+      root.traverse((obj) => {
+        if (!obj.isMesh) return;
+        if (Array.isArray(obj.material)) obj.material.forEach((m) => applyMaterialTheme(m, currentTheme));
+        else if (obj.material) applyMaterialTheme(obj.material, currentTheme);
+      });
+    }
+
+    function disposeNode(obj) {
+      obj.traverse((node) => {
+        if (node.geometry) node.geometry.dispose();
+        const mats = Array.isArray(node.material) ? node.material : [node.material];
+        for (const m of mats) {
+          if (!m) continue;
+          if (m.map) m.map.dispose();
+          m.dispose();
+        }
+      });
+    }
+
+    const loader = new GLTFLoader();
+    const cells = [];
+    let overviewReady = false;
+    let activeLoads = 0;
+    const MAX_OVERVIEW_CAM_Y = 950;
+    const CAM_NEAR_RADIUS = 1100;
+    const FOCUS_NEAR_RADIUS = 760;
+    const MAX_ACTIVE_HIGH = 6;
+    const MAX_CONCURRENT = 2;
+    const MAX_CACHED_HIGH = 12;
+
+    const fpsEl = document.getElementById('fps');
+    const lodEl = document.getElementById('lod-status');
+    const distEl = document.getElementById('cam-dist');
+    const statsEl = document.getElementById('render-stats');
+    const cachedEl = document.getElementById('cached-cells');
+
+    function updateStatusHud() {
+      if (!overviewReady) return;
+      const activeHigh = cells.filter((c) => c.highGroup && c.highGroup.visible).length;
+      const cached = cells.filter((c) => c.state === 'loaded').length;
+      cachedEl.textContent = `${cached}/${cells.length} ô`;
+      if (activeHigh > 0) {
+        lodEl.className = 'val green';
+        lodEl.textContent = `Cận cảnh HD (${activeHigh}/${cells.length} ô)`;
+      } else {
+        lodEl.className = 'val cyan';
+        lodEl.textContent = 'Toàn cảnh nhẹ (LOD)';
+      }
+    }
+
+    function evictCacheIfNeeded() {
+      const loaded = cells.filter((c) => c.state === 'loaded' && !c.wantHigh && !(c.highGroup && c.highGroup.visible));
+      const totalLoaded = cells.filter((c) => c.state === 'loaded').length;
+      if (totalLoaded <= MAX_CACHED_HIGH || loaded.length === 0) return;
+      loaded.sort((a, b) => a.lastUsedMs - b.lastUsedMs);
+      let excess = totalLoaded - MAX_CACHED_HIGH;
+      for (const victim of loaded) {
+        if (excess <= 0) break;
+        if (victim.highGroup) {
+          mapRoot.remove(victim.highGroup);
+          disposeNode(victim.highGroup);
+          victim.highGroup = null;
+        }
+        if (victim.overviewNode) victim.overviewNode.visible = true;
+        victim.state = 'idle';
+        excess--;
+      }
+    }
+
+    async function init() {
+      const manifest = await (await fetch('./danang_map/manifest.json')).json();
+      let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+      for (const c of manifest.cells) {
+        minX = Math.min(minX, c.boundsMin[0]);
+        maxX = Math.max(maxX, c.boundsMax[0]);
+        minZ = Math.min(minZ, c.boundsMin[2]);
+        maxZ = Math.max(maxZ, c.boundsMax[2]);
+      }
+      const offsetX = (minX + maxX) * 0.5;
+      const offsetZ = (minZ + maxZ) * 0.5;
+      mapRoot.position.set(-offsetX, 0, -offsetZ);
+
+      const gltf = await loader.loadAsync(`./danang_map/${manifest.overviewFile}`);
+      styleScene(gltf.scene);
+      mapRoot.add(gltf.scene);
+
+      for (const c of manifest.cells) {
+        cells.push({
+          manifest: c,
+          worldCenter: new THREE.Vector3(c.centerLocal[0] - offsetX, c.centerLocal[1], c.centerLocal[2] - offsetZ),
+          overviewNode: gltf.scene.getObjectByName(c.id) || null,
+          highGroup: null,
+          state: 'idle',
+          wantHigh: false,
+          lastUsedMs: 0,
+        });
+      }
+
+      overviewReady = true;
+      controls.target.set(0, 20, 0);
+      camera.position.set(-480, 310, 580);
+      controls.update();
+      updateStatusHud();
+    }
+
+    function loadChunk(cell, now) {
+      if (cell.state !== 'idle') return;
+      cell.state = 'loading';
+      cell.lastUsedMs = now;
+      activeLoads++;
+      loader.loadAsync(`./danang_map/${cell.manifest.file}`)
+        .then((gltf) => {
+          activeLoads = Math.max(0, activeLoads - 1);
+          styleScene(gltf.scene);
+          cell.highGroup = gltf.scene;
+          cell.state = 'loaded';
+          cell.lastUsedMs = performance.now();
+          gltf.scene.visible = cell.wantHigh;
+          mapRoot.add(gltf.scene);
+          if (cell.wantHigh && cell.overviewNode) cell.overviewNode.visible = false;
+          evictCacheIfNeeded();
+          updateStatusHud();
+        })
+        .catch(() => {
+          activeLoads = Math.max(0, activeLoads - 1);
+          cell.state = 'error';
+        });
+    }
+
+    let lastLodCheck = 0;
+    function updateLod(now) {
+      if (!overviewReady || now - lastLodCheck < 180) return;
+      lastLodCheck = now;
+
+      const useOverviewOnly = camera.position.y > MAX_OVERVIEW_CAM_Y;
+      const ranked = [];
+      for (const cell of cells) {
+        const dCam = Math.hypot(camera.position.x - cell.worldCenter.x, camera.position.z - cell.worldCenter.z);
+        const dTarget = Math.hypot(controls.target.x - cell.worldCenter.x, controls.target.z - cell.worldCenter.z);
+        const eligible = !useOverviewOnly && (dCam <= CAM_NEAR_RADIUS || dTarget <= FOCUS_NEAR_RADIUS);
+        const score = Math.min(dCam, dTarget * 1.15);
+        ranked.push({ cell, eligible, score });
+      }
+      ranked.sort((a, b) => a.score - b.score);
+
+      const chosen = new Set();
+      for (const r of ranked) {
+        if (chosen.size >= MAX_ACTIVE_HIGH) break;
+        if (r.eligible) chosen.add(r.cell);
+      }
+
+      const toLoad = [];
+      let changed = false;
+      for (const cell of cells) {
+        const shouldHigh = chosen.has(cell);
+        if (cell.wantHigh !== shouldHigh) {
+          cell.wantHigh = shouldHigh;
+          changed = true;
+        }
+        if (shouldHigh) {
+          cell.lastUsedMs = now;
+          if (cell.state === 'loaded' && cell.highGroup) {
+            if (!cell.highGroup.visible) {
+              cell.highGroup.visible = true;
+              if (cell.overviewNode) cell.overviewNode.visible = false;
+              changed = true;
+            }
+          } else if (cell.state === 'idle') {
+            toLoad.push(cell);
+          }
+        } else if (cell.highGroup && cell.highGroup.visible) {
+          cell.highGroup.visible = false;
+          if (cell.overviewNode) cell.overviewNode.visible = true;
+          changed = true;
+        }
+      }
+
+      for (const cell of toLoad) {
+        if (activeLoads >= MAX_CONCURRENT) break;
+        loadChunk(cell, now);
+      }
+      if (changed) {
+        evictCacheIfNeeded();
+        updateStatusHud();
+      }
+    }
+
+    function clampCamera() {
+      controls.target.x = Math.max(-6200, Math.min(6200, controls.target.x));
+      controls.target.z = Math.max(-6200, Math.min(6200, controls.target.z));
+      controls.target.y = Math.max(1.5, Math.min(2500, controls.target.y));
+      camera.position.x = Math.max(-6200, Math.min(6200, camera.position.x));
+      camera.position.z = Math.max(-6200, Math.min(6200, camera.position.z));
+      camera.position.y = Math.max(12, Math.min(4800, camera.position.y));
+    }
+
+    document.getElementById('btn-far').onclick = () => {
+      controls.target.set(0, 20, 0);
+      camera.position.set(-1850, 1450, 2450);
+      clampCamera();
+      controls.update();
+    };
+    document.getElementById('btn-near').onclick = () => {
+      controls.target.set(0, 20, 0);
+      camera.position.set(-280, 175, 290);
+      clampCamera();
+      controls.update();
+    };
+    document.getElementById('btn-theme').onclick = (e) => {
+      currentTheme = currentTheme === 'DAYLIGHT' ? 'DARK' : 'DAYLIGHT';
+      if (currentTheme === 'DAYLIGHT') {
+        scene.background.set('#c8e4f8');
+        scene.fog.color.set('#c8e4f8');
+        scene.fog.density = 0.000085;
+        hemi.color.set('#f8fafc');
+        hemi.groundColor.set('#64748b');
+        hemi.intensity = 1.15;
+        sun.intensity = 1.65;
+        renderer.toneMappingExposure = 0.96;
+        groundMat.color.set('#6f7f6d');
+        e.target.textContent = 'Nền: Ban ngày thực tế';
+      } else {
+        scene.background.set('#07101f');
+        scene.fog.color.set('#07101f');
+        scene.fog.density = 0.00012;
+        hemi.color.set('#93c5fd');
+        hemi.groundColor.set('#0f172a');
+        hemi.intensity = 0.95;
+        sun.intensity = 1.65;
+        renderer.toneMappingExposure = 1.15;
+        groundMat.color.set('#0b172a');
+        e.target.textContent = 'Nền: Đêm Chiến thuật';
+      }
+      styleScene(mapRoot);
+    };
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    let frames = 0;
+    let fpsWin = performance.now();
+    function animate(now) {
+      requestAnimationFrame(animate);
+      controls.update();
+      clampCamera();
+      updateLod(now);
+      renderer.render(scene, camera);
+
+      frames++;
+      if (now - fpsWin >= 400) {
+        fpsEl.textContent = `${Math.round((frames * 1000) / (now - fpsWin))} FPS`;
+        distEl.textContent = `${Math.round(camera.position.distanceTo(controls.target))}m / Y=${Math.round(camera.position.y)}m`;
+        statsEl.textContent = `${renderer.info.render.calls} / ${renderer.info.render.triangles.toLocaleString()}`;
+        frames = 0;
+        fpsWin = now;
+      }
+    }
+
+    init();
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>
