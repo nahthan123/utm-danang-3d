@@ -8,6 +8,8 @@ export const FlightListPanel: React.FC = () => {
   const {
     uavStates,
     flightPlans,
+    khoi1DronesBySerial,
+    khoi1CrewById,
     selectedUavId,
     selectedPlanId,
     searchQuery,
@@ -250,6 +252,11 @@ export const FlightListPanel: React.FC = () => {
           filteredPlans.map((plan) => {
             const summary = computeFlightPlanSummary(plan);
             const isSelected = selectedPlanId === plan.plan_id;
+            const droneMeta = khoi1DronesBySerial[plan.uav_id] || khoi1DronesBySerial[plan.callsign];
+            const crewMeta = plan.crew_member_id ? khoi1CrewById[plan.crew_member_id] : undefined;
+            const uvinLabel = plan.uvin || droneMeta?.uvin;
+            const crewLabel = plan.crew_member_name || crewMeta?.fullName;
+            const certLabel = plan.assigned_certificate_code || crewMeta?.certificateCode;
             const hasLiveTelemetry = allUavs.some(
               (u) =>
                 u.flight_plan_id === plan.plan_id ||
@@ -289,6 +296,21 @@ export const FlightListPanel: React.FC = () => {
                 <div className="text-[11px] text-slate-200 truncate">
                   {summary ? `${summary.departure_name} → ${summary.destination_name}` : 'Tuyến A → B'}
                 </div>
+                {(uvinLabel || crewLabel || certLabel) && (
+                  <div className="flex flex-wrap items-center gap-1 pt-0.5 text-[9px] font-mono">
+                    {uvinLabel && (
+                      <span className="px-1.5 py-0.5 rounded bg-emerald-950/60 text-emerald-300 border border-emerald-800/70">
+                        {uvinLabel}
+                      </span>
+                    )}
+                    {crewLabel && (
+                      <span className="px-1.5 py-0.5 rounded bg-indigo-950/60 text-indigo-300 border border-indigo-800/70 truncate max-w-[160px]">
+                        {crewLabel}
+                        {certLabel ? ` · ${certLabel}` : ''}
+                      </span>
+                    )}
+                  </div>
+                )}
                 <div className="flex items-center justify-between text-[10px] font-mono text-slate-400">
                   <span>
                     {summary ? formatDurationVietnamese(summary.duration_seconds) : '—'} •{' '}

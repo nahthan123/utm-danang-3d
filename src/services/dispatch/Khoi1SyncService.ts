@@ -1,4 +1,39 @@
-import { AltitudeReference, FlightPlan, UAVType, Waypoint4D } from '../../types/telemetry';
+import { AltitudeReference, FlightPlan, RestrictedZone, UAVType, Waypoint4D } from '../../types/telemetry';
+
+export interface Khoi1SafetyConfig {
+  id: string;
+  code: string;
+  name: string;
+  horizontalSeparationM: number;
+  verticalSeparationM: number;
+  timeBufferSec: number;
+  maxAllowedAltitudeM: number;
+  autoApproveMaxAltitudeM: number;
+  allowAutoApproveGreenZone: boolean;
+  requireCertForRestricted: boolean;
+  description?: string | null;
+}
+
+export interface Khoi1DroneInfo {
+  droneId: string;
+  serialNumber: string;
+  uvin?: string | null;
+  registrationStatus?: 'PENDING' | 'APPROVED' | 'REJECTED' | 'REVOKED' | null;
+  model?: string | null;
+  droneType?: string | null;
+  ownerName?: string | null;
+}
+
+export interface Khoi1CrewInfo {
+  id: string;
+  operatorId?: string | null;
+  operatorName?: string | null;
+  fullName: string;
+  certificateCode?: string | null;
+  certificateType?: string | null;
+  certificateExpiry?: string | null;
+  verificationStatus?: string | null;
+}
 
 function pickString(raw: Record<string, unknown>, ...keys: string[]): string | undefined {
   for (const key of keys) {
@@ -30,21 +65,25 @@ function normalizeAltitudeRef(rawVal: unknown): AltitudeReference {
  * Prefers VITE_KHOI1_PLANS_URL when set, otherwise derives `<origin>/api/integration/flight-plans`
  * from the configured Khối 1 outbound URL.
  */
+export function resolveKhoi1Endpoint(subPath: string, vuongOutboundUrl?: string): string {
+  const fallbackOrigin = 'http://localhost:8080';
+  if (!vuongOutboundUrl || vuongOutboundUrl.trim().length === 0) {
+    return `${fallbackOrigin}${subPath}`;
+  }
+  try {
+    const parsed = new URL(vuongOutboundUrl);
+    return `${parsed.origin}${subPath}`;
+  } catch {
+    return `${fallbackOrigin}${subPath}`;
+  }
+}
+
 export function resolveKhoi1PlansUrl(vuongOutboundUrl?: string): string {
   const envUrl = import.meta.env.VITE_KHOI1_PLANS_URL as string | undefined;
   if (envUrl && envUrl.trim().length > 0) {
     return envUrl.trim();
   }
-  const fallbackOrigin = 'http://localhost:8080';
-  if (!vuongOutboundUrl || vuongOutboundUrl.trim().length === 0) {
-    return `${fallbackOrigin}/api/integration/flight-plans`;
-  }
-  try {
-    const parsed = new URL(vuongOutboundUrl);
-    return `${parsed.origin}/api/integration/flight-plans`;
-  } catch {
-    return `${fallbackOrigin}/api/integration/flight-plans`;
-  }
+  return resolveKhoi1Endpoint('/api/integration/flight-plans', vuongOutboundUrl);
 }
 
 /**
@@ -128,6 +167,9 @@ export function normalizeKhoi1FlightPlan(raw: Record<string, unknown>): FlightPl
   const callsign = pickString(raw, 'callsign', 'serialNumber') || uavId;
   const maxFlightTimeMin = Number(rawProfile?.max_flight_time_min ?? rawProfile?.maxFlightTimeMinutes ?? 25);
 
+  const rawCrew =
+    raw.crew && typeof raw.crew === 'object' ? (raw.crew as Record<string, unknown>) : undefined;
+
   return {
     plan_id: planId,
     source: 'UTM_OPS',
@@ -140,12 +182,22 @@ export function normalizeKhoi1FlightPlan(raw: Record<string, unknown>): FlightPl
     uvin,
     registration_status: registrationStatus,
     drone_type: droneType ?? null,
-    crew_member_id: pickString(raw, 'crew_member_id', 'crewMemberId') ?? null,
-    crew_member_name: pickString(raw, 'crew_member_name', 'crewMemberName') ?? null,
+    crew_member_id:
+      pickString(raw, 'crew_member_id', 'crewMemberId') ??
+      (rawCrew ? pickString(rawCrew, 'crew_member_id', 'crewMemberId') : undefined) ??
+      null,
+    crew_member_name:
+      pickString(raw, 'crew_member_name', 'crewMemberName') ??
+      (rawCrew ? pickString(rawCrew, 'full_name', 'fullName') : undefined) ??
+      null,
     assigned_certificate_code:
-      pickString(raw, 'assigned_certificate_code', 'assignedCertificateCode') ?? null,
+      pickString(raw, 'assigned_certificate_code', 'assignedCertificateCode') ??
+      (rawCrew ? pickString(rawCrew, 'assigned_certificate_code', 'assignedCertificateCode') : undefined) ??
+      null,
     assigned_certificate_type:
-      pickString(raw, 'assigned_certificate_type', 'assignedCertificateType') ?? null,
+      pickString(raw, 'assigned_certificate_type', 'assignedCertificateType') ??
+      (rawCrew ? pickString(rawCrew, 'assigned_certificate_type', 'assignedCertificateType') : undefined) ??
+      null,
     ...(rawProfile
       ? {
           uav_profile: {
@@ -199,4 +251,132 @@ export async function fetchKhoi1FlightPlans(url?: string): Promise<FlightPlan[]>
   } finally {
     globalThis.clearTimeout(timeoutId);
   }
+}
+
+function circleToPolygon(
+  centerLat: number,
+  centerLng: number,
+  radiusMeters: number,
+  segments = 24
+): Array<{ latitude: number; longitude: number }> {
+  const earthRadiusM = 6_371_000;
+  const latRad = (centerLat * Math.PI) / 180;
+  const dLat = (radiusMeters / earthRadiusM) * (180 / Math.PI);
+  const dLng = (radiusMeters / (earthRadiusM * Math.max(0.1, Math.cos(latRad)))) * (180 / Math.PI);
+  const points: Array<{ latitude: number; longitude: number }> = [];
+  for (let i = 0; i < segments; i++) {
+    const theta = (2 * Math.PI * i) / segments;
+    points.push({
+      latitude: Number((centerLat + dLat * Math.sin(theta)).toFixed(6)),
+      longitude: Number((centerLng + dLng * Math.cos(theta)).toFixed(6)),
+    });
+  }
+  return points;
+}
+
+export function normalizeKhoi1Geozone(raw: Record<string, unknown>): RestrictedZone | null {
+  const code = pickString(raw, 'code', 'id');
+  const name = pickString(raw, 'name');
+  const lat = Number(raw.centerLat);
+  const lng = Number(raw.centerLng);
+  const radius = Number(raw.radiusMeters);
+  if (!code || !name || !Number.isFinite(lat) || !Number.isFinite(lng) || !Number.isFinite(radius) || radius <= 0) {
+    return null;
+  }
+  const zoneType = (pickString(raw, 'zoneType') || 'NFZ').toUpperCase();
+  const category = (pickString(raw, 'category') || 'STATIC').toUpperCase();
+  const minAlt = Number(raw.minAltitudeM ?? 0);
+  const maxAlt = Number(raw.maxAltitudeM ?? 120);
+  const mappedType: RestrictedZone['type'] =
+    zoneType === 'NFZ'
+      ? 'NFZ_AIRPORT'
+      : zoneType === 'TFR_UVR'
+      ? 'WEATHER_HAZARD'
+      : 'CRITICAL_INFRASTRUCTURE';
+  const color =
+    zoneType === 'NFZ' ? '#ef4444' : zoneType === 'TFR_UVR' ? '#f97316' : '#eab308';
+
+  return {
+    zone_id: `K1-${code}`,
+    name: `${name} (${zoneType} · ${category})`,
+    type: mappedType,
+    min_altitude_m: Number.isFinite(minAlt) ? minAlt : 0,
+    max_altitude_m: Number.isFinite(maxAlt) ? maxAlt : 120,
+    boundary: circleToPolygon(lat, lng, radius),
+    color,
+    active: raw.active !== false,
+    notes: pickString(raw, 'description') || `Đồng bộ từ Khối 1 (${code})`,
+  };
+}
+
+async function fetchJsonArray(url: string): Promise<Array<Record<string, unknown>>> {
+  const controller = new AbortController();
+  const timeoutId = globalThis.setTimeout(() => controller.abort(), 3000);
+  try {
+    const res = await fetch(url, { signal: controller.signal });
+    if (!res.ok) return [];
+    const data = (await res.json()) as unknown;
+    return Array.isArray(data)
+      ? data.filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
+      : [];
+  } catch {
+    return [];
+  } finally {
+    globalThis.clearTimeout(timeoutId);
+  }
+}
+
+export async function fetchKhoi1Geozones(vuongOutboundUrl?: string): Promise<RestrictedZone[]> {
+  const items = await fetchJsonArray(resolveKhoi1Endpoint('/api/integration/geozones', vuongOutboundUrl));
+  return items.map(normalizeKhoi1Geozone).filter((z): z is RestrictedZone => z !== null);
+}
+
+export async function fetchKhoi1SafetyConfigs(vuongOutboundUrl?: string): Promise<Khoi1SafetyConfig[]> {
+  const items = await fetchJsonArray(resolveKhoi1Endpoint('/api/integration/safety-configs', vuongOutboundUrl));
+  return items.map((r) => ({
+    id: String(r.id ?? ''),
+    code: String(r.code ?? ''),
+    name: String(r.name ?? ''),
+    horizontalSeparationM: Number(r.horizontalSeparationM ?? 50),
+    verticalSeparationM: Number(r.verticalSeparationM ?? 20),
+    timeBufferSec: Number(r.timeBufferSec ?? 60),
+    maxAllowedAltitudeM: Number(r.maxAllowedAltitudeM ?? 120),
+    autoApproveMaxAltitudeM: Number(r.autoApproveMaxAltitudeM ?? 50),
+    allowAutoApproveGreenZone: Boolean(r.allowAutoApproveGreenZone ?? true),
+    requireCertForRestricted: Boolean(r.requireCertForRestricted ?? true),
+    description: typeof r.description === 'string' ? r.description : null,
+  }));
+}
+
+export async function fetchKhoi1Drones(vuongOutboundUrl?: string): Promise<Khoi1DroneInfo[]> {
+  const items = await fetchJsonArray(resolveKhoi1Endpoint('/api/integration/drones', vuongOutboundUrl));
+  return items
+    .map((r) => ({
+      droneId: String(r.droneId ?? ''),
+      serialNumber: String(r.serialNumber ?? ''),
+      uvin: typeof r.uvin === 'string' ? r.uvin : null,
+      registrationStatus: (typeof r.registrationStatus === 'string'
+        ? r.registrationStatus
+        : null) as Khoi1DroneInfo['registrationStatus'],
+      model: typeof r.model === 'string' ? r.model : null,
+      droneType: typeof r.droneType === 'string' ? r.droneType : null,
+      ownerName: typeof r.ownerName === 'string' ? r.ownerName : null,
+    }))
+    .filter((d) => d.serialNumber.length > 0);
+}
+
+export async function fetchKhoi1Crew(vuongOutboundUrl?: string): Promise<Khoi1CrewInfo[]> {
+  const items = await fetchJsonArray(resolveKhoi1Endpoint('/api/integration/crew', vuongOutboundUrl));
+  return items
+    .map((r) => ({
+      id: String(r.id ?? ''),
+      operatorId: typeof r.operatorId === 'string' ? r.operatorId : null,
+      operatorName: typeof r.operatorName === 'string' ? r.operatorName : null,
+      fullName: String(r.fullName ?? ''),
+      certificateCode: typeof r.certificateCode === 'string' ? r.certificateCode : null,
+      certificateType: typeof r.certificateType === 'string' ? r.certificateType : null,
+      certificateExpiry: typeof r.certificateExpiry === 'string' ? r.certificateExpiry : null,
+      verificationStatus: typeof r.verificationStatus === 'string' ? r.verificationStatus : null,
+    }))
+    .filter((m) => m.id.length > 0 && m.fullName.length > 0);
 }

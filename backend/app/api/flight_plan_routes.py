@@ -514,22 +514,58 @@ subscribers: set[WebSocket] = set()
 handoff_lock = asyncio.Lock()
 
 
-@router.post("/api/integration/flight-plans")
-async def receive_plan(event: FlightPlanEvent, x_utm_integration_key: str | None = Header(default=None)):
+def _verify_integration_key(x_utm_integration_key: str | None) -> None:
     token = os.getenv("UTM_MONITORING_TOKEN", "").strip()
     if len(token) < 16:
         raise HTTPException(503, "UTM_MONITORING_TOKEN must be configured (at least 16 characters)")
     if not hmac.compare_digest((x_utm_integration_key or "").encode(), token.encode()):
         raise HTTPException(401, "Invalid integration key")
+
+
+async def _broadcast_ws(message: dict) -> None:
+    for socket in list(subscribers):
+        try:
+            await asyncio.wait_for(socket.send_json(message), 2)
+        except (TimeoutError, RuntimeError, WebSocketDisconnect, OSError):
+            subscribers.discard(socket)
+
+
+@router.post("/api/integration/flight-plans")
+async def receive_plan(event: FlightPlanEvent, x_utm_integration_key: str | None = Header(default=None)):
+    _verify_integration_key(x_utm_integration_key)
     async with handoff_lock:
         ack, plan = get_store().accept(event)
         if plan is not None:
-            for socket in list(subscribers):
-                try:
-                    await asyncio.wait_for(socket.send_json({"type": "flight_plan.update", "payload": plan}), 2)
-                except (TimeoutError, RuntimeError, WebSocketDisconnect, OSError):
-                    subscribers.discard(socket)
+            await _broadcast_ws({"type": "flight_plan.update", "payload": plan})
         return ack
+
+
+@router.post("/api/integration/geozones")
+async def receive_geozone(payload: dict, x_utm_integration_key: str | None = Header(default=None)):
+    _verify_integration_key(x_utm_integration_key)
+    await _broadcast_ws({"type": "khoi1.geozone.update", "payload": payload})
+    return {"status": "ACCEPTED", "eventId": payload.get("eventId")}
+
+
+@router.post("/api/integration/safety-configs")
+async def receive_safety_config(payload: dict, x_utm_integration_key: str | None = Header(default=None)):
+    _verify_integration_key(x_utm_integration_key)
+    await _broadcast_ws({"type": "khoi1.safety.update", "payload": payload})
+    return {"status": "ACCEPTED", "eventId": payload.get("eventId")}
+
+
+@router.post("/api/integration/drones")
+async def receive_drone(payload: dict, x_utm_integration_key: str | None = Header(default=None)):
+    _verify_integration_key(x_utm_integration_key)
+    await _broadcast_ws({"type": "khoi1.drone.update", "payload": payload})
+    return {"status": "ACCEPTED", "eventId": payload.get("eventId")}
+
+
+@router.post("/api/integration/crew")
+async def receive_crew(payload: dict, x_utm_integration_key: str | None = Header(default=None)):
+    _verify_integration_key(x_utm_integration_key)
+    await _broadcast_ws({"type": "khoi1.crew.update", "payload": payload})
+    return {"status": "ACCEPTED", "eventId": payload.get("eventId")}
 
 
 @router.websocket("/ws/flight-plans")

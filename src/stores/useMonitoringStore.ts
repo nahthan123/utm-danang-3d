@@ -14,7 +14,17 @@ import {
   buildVuongProgressPayload,
   postToVuong,
 } from '../services/dispatch/VuongOutboundService';
-import { fetchKhoi1FlightPlans, resolveKhoi1PlansUrl } from '../services/dispatch/Khoi1SyncService';
+import {
+  fetchKhoi1Crew,
+  fetchKhoi1Drones,
+  fetchKhoi1FlightPlans,
+  fetchKhoi1Geozones,
+  fetchKhoi1SafetyConfigs,
+  Khoi1CrewInfo,
+  Khoi1DroneInfo,
+  Khoi1SafetyConfig,
+  resolveKhoi1PlansUrl,
+} from '../services/dispatch/Khoi1SyncService';
 import { DANANG_RESTRICTED_ZONES } from '../data/danangAirspace';
 import { MOCK_FLIGHT_PLANS } from '../data/mockScenarios';
 import { resolveCommandsUrl } from '../utils/tunnelUrl';
@@ -43,6 +53,9 @@ interface MonitoringStoreState {
   selectedPlanId: string | null;
   flightPlans: Record<string, FlightPlan>;
   restrictedZones: RestrictedZone[];
+  khoi1SafetyConfig: Khoi1SafetyConfig | null;
+  khoi1DronesBySerial: Record<string, Khoi1DroneInfo>;
+  khoi1CrewById: Record<string, Khoi1CrewInfo>;
   alerts: MonitoringAlert[];
 
   // Simulation State
@@ -171,6 +184,9 @@ export const useMonitoringStore = create<MonitoringStoreState>((set, get) => ({
   selectedPlanId: null,
   flightPlans: initialPlansMap,
   restrictedZones: DANANG_RESTRICTED_ZONES,
+  khoi1SafetyConfig: null,
+  khoi1DronesBySerial: {},
+  khoi1CrewById: {},
   alerts: [],
 
   simStatus: {
@@ -587,9 +603,10 @@ export const useMonitoringStore = create<MonitoringStoreState>((set, get) => ({
       });
 
       if (import.meta.env.MODE !== 'test') {
-        const pullKhoi1Plans = () => {
-          const url = resolveKhoi1PlansUrl(get().vuongOutboundUrl);
-          void fetchKhoi1FlightPlans(url).then((plans) => {
+        const pullKhoi1All = () => {
+          const outboundUrl = get().vuongOutboundUrl;
+          const plansUrl = resolveKhoi1PlansUrl(outboundUrl);
+          void fetchKhoi1FlightPlans(plansUrl).then((plans) => {
             if (plans.length === 0) return;
             set((s) => {
               if (s.mode !== 'LIVE') return {};
@@ -600,6 +617,14 @@ export const useMonitoringStore = create<MonitoringStoreState>((set, get) => ({
                   ? {
                       ...plan,
                       ...existing,
+                      uvin: plan.uvin ?? existing.uvin,
+                      registration_status: plan.registration_status ?? existing.registration_status,
+                      crew_member_id: plan.crew_member_id ?? existing.crew_member_id,
+                      crew_member_name: plan.crew_member_name ?? existing.crew_member_name,
+                      assigned_certificate_code:
+                        plan.assigned_certificate_code ?? existing.assigned_certificate_code,
+                      assigned_certificate_type:
+                        plan.assigned_certificate_type ?? existing.assigned_certificate_type,
                       status: s.opsConnectionStatus === 'CONNECTED' ? existing.status : plan.status,
                     }
                   : plan;
@@ -607,9 +632,35 @@ export const useMonitoringStore = create<MonitoringStoreState>((set, get) => ({
               return { flightPlans: merged };
             });
           });
+
+          void fetchKhoi1Geozones(outboundUrl).then((k1Zones) => {
+            if (k1Zones.length === 0) return;
+            set((s) => (s.mode === 'LIVE' ? { restrictedZones: k1Zones } : {}));
+          });
+
+          void fetchKhoi1SafetyConfigs(outboundUrl).then((configs) => {
+            if (configs.length === 0) return;
+            set((s) => (s.mode === 'LIVE' ? { khoi1SafetyConfig: configs[0] } : {}));
+          });
+
+          void fetchKhoi1Drones(outboundUrl).then((dronesList) => {
+            const bySerial: Record<string, Khoi1DroneInfo> = {};
+            for (const d of dronesList) {
+              bySerial[d.serialNumber] = d;
+            }
+            set((s) => (s.mode === 'LIVE' ? { khoi1DronesBySerial: bySerial } : {}));
+          });
+
+          void fetchKhoi1Crew(outboundUrl).then((crewList) => {
+            const byId: Record<string, Khoi1CrewInfo> = {};
+            for (const m of crewList) {
+              byId[m.id] = m;
+            }
+            set((s) => (s.mode === 'LIVE' ? { khoi1CrewById: byId } : {}));
+          });
         };
-        pullKhoi1Plans();
-        livePlansTimer = window.setInterval(pullKhoi1Plans, 8000);
+        pullKhoi1All();
+        livePlansTimer = window.setInterval(pullKhoi1All, 8000);
       }
     }
   },

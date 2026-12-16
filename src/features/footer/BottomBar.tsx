@@ -11,6 +11,8 @@ export const BottomBar: React.FC = () => {
     simClockIso,
     uavStates,
     flightPlans,
+    restrictedZones,
+    khoi1SafetyConfig,
     selectedUavId,
     selectedPlanId,
     totalReceivedPackets,
@@ -160,8 +162,22 @@ export const BottomBar: React.FC = () => {
         )}
       </div>
 
-      {/* Right: Clickable UTM Ops Outbound Status Toggle */}
+      {/* Right: Khối 1 Sync Pills + UTM Ops Outbound Status Toggle */}
       <div className="flex items-center gap-2">
+        {khoi1SafetyConfig && (
+          <span
+            title={`${khoi1SafetyConfig.name} (${khoi1SafetyConfig.code}) · Đệm ${khoi1SafetyConfig.timeBufferSec}s`}
+            className="hidden xl:inline-flex items-center gap-1 px-2 py-0.5 rounded border border-cyan-800/70 bg-cyan-950/50 text-cyan-300"
+          >
+            Ngưỡng: {khoi1SafetyConfig.horizontalSeparationM}m/{khoi1SafetyConfig.verticalSeparationM}m · ≤{khoi1SafetyConfig.maxAllowedAltitudeM}m
+          </span>
+        )}
+        <span
+          title="Tổng số vùng cấm/hạn chế bay đang hiển thị trên bản đồ 3D (bao gồm Geozone từ Khối 1)"
+          className="hidden lg:inline-flex items-center gap-1 px-2 py-0.5 rounded border border-slate-700 bg-slate-900 text-slate-300"
+        >
+          Vùng cấm: {restrictedZones.filter((z) => z.active).length}
+        </span>
         <button
           type="button"
           onClick={() => setVuongOutboundEnabled(!vuongOutboundEnabled)}
