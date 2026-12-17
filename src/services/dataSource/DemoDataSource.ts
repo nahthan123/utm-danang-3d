@@ -207,24 +207,37 @@ export class DemoDataSource implements IDataSource {
       const step = 9 * Math.min(2, this.playbackSpeed);
       if (cs.maneuver) {
         cs.maneuver.progress = Math.min(1, cs.maneuver.progress + 0.34);
-        // Climb or turn smoothly and pass safely
-        if (cs.maneuver.actionType === 'ALTITUDE_CHANGE') {
+        // Climb, turn, or compound maneuver smoothly and pass safely
+        if (cs.maneuver.actionType === 'ALTITUDE_CHANGE' || (cs.maneuver.actionType === 'COMPOUND' && cs.maneuver.altitudeDeltaM !== 0)) {
           const targetAlt = 95 + cs.maneuver.altitudeDeltaM;
           if (cs.maneuver.uavId === 'UAV-001') {
             cs.uav1Alt = Math.round((95 + cs.maneuver.altitudeDeltaM * cs.maneuver.progress) * 10) / 10;
             if (cs.maneuver.progress >= 1) cs.uav1Alt = targetAlt;
           } else {
             cs.uav3Alt = Math.round((95 + cs.maneuver.altitudeDeltaM * cs.maneuver.progress) * 10) / 10;
-          }
-        } else if (cs.maneuver.actionType === 'HEADING_CHANGE') {
-          if (cs.maneuver.uavId === 'UAV-001') {
-            cs.uav1Y = 20 - 115 * cs.maneuver.progress;
-          } else {
-            cs.uav3Y = 20 + 115 * cs.maneuver.progress;
+            if (cs.maneuver.progress >= 1) cs.uav3Alt = targetAlt;
           }
         }
-        cs.uav1X += step * 1.4;
-        cs.uav3X -= step * 1.4;
+        if (cs.maneuver.actionType === 'HEADING_CHANGE' || (cs.maneuver.actionType === 'COMPOUND' && cs.maneuver.headingDeltaDeg !== 0)) {
+          const lateralSign = cs.maneuver.headingDeltaDeg >= 0 ? -1 : 1;
+          if (cs.maneuver.uavId === 'UAV-001') {
+            cs.uav1Y = 20 + lateralSign * 115 * cs.maneuver.progress;
+          } else {
+            cs.uav3Y = 20 - lateralSign * 115 * cs.maneuver.progress;
+          }
+        }
+        if (cs.maneuver.actionType === 'SPEED_CHANGE') {
+          if (cs.maneuver.uavId === 'UAV-001') {
+            cs.uav1X -= step * 0.8;
+            cs.uav3X -= step * 1.6;
+          } else {
+            cs.uav1X += step * 1.6;
+            cs.uav3X += step * 0.8;
+          }
+        } else {
+          cs.uav1X += step * 1.4;
+          cs.uav3X -= step * 1.4;
+        }
       } else {
         // Converge toward Dragon Bridge center, holding tense ~68m CPA until operator approves
         const gap = cs.uav3X - cs.uav1X;
@@ -247,10 +260,18 @@ export class DemoDataSource implements IDataSource {
         let heading = isUav1 ? 90 : 270;
         let verticalSpeed = 0;
         if (cs.maneuver && cs.maneuver.uavId === state.uav_id) {
-          if (cs.maneuver.actionType === 'HEADING_CHANGE' && cs.maneuver.progress < 1) {
+          if (
+            (cs.maneuver.actionType === 'HEADING_CHANGE' || cs.maneuver.actionType === 'COMPOUND') &&
+            cs.maneuver.headingDeltaDeg !== 0 &&
+            cs.maneuver.progress < 1
+          ) {
             heading = (heading + cs.maneuver.headingDeltaDeg + 360) % 360;
           }
-          if (cs.maneuver.actionType === 'ALTITUDE_CHANGE' && cs.maneuver.progress < 1) {
+          if (
+            (cs.maneuver.actionType === 'ALTITUDE_CHANGE' || cs.maneuver.actionType === 'COMPOUND') &&
+            cs.maneuver.altitudeDeltaM !== 0 &&
+            cs.maneuver.progress < 1
+          ) {
             verticalSpeed = cs.maneuver.altitudeDeltaM > 0 ? 5.2 : -4.5;
           }
         }

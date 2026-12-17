@@ -733,7 +733,10 @@ export const CesiumViewer: React.FC = () => {
           outlineWidth: 2,
         },
         label: {
-          text: `CPA XUNG ĐỘT: ${c.time_to_cpa_seconds}s (${c.cpa_horizontal_distance_m}m)`,
+          text:
+            c.conflict_type === 'UAV_NFZ'
+              ? `XÂM NHẬP NFZ (${c.zone_name || c.uav_b_id}): ${c.time_to_cpa_seconds}s`
+              : `CPA XUNG ĐỘT: ${c.time_to_cpa_seconds}s (${c.cpa_horizontal_distance_m}m)`,
           font: 'bold 11px JetBrains Mono, monospace',
           fillColor: Cesium.Color.fromCssColorString('#F87171'),
           outlineColor: Cesium.Color.BLACK,

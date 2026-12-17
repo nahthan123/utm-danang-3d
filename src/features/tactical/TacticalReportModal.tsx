@@ -72,8 +72,14 @@ export const TacticalReportModal: React.FC = () => {
           {/* Summary Box */}
           <div className="grid grid-cols-2 md:grid-cols-4 gap-2 bg-slate-900/60 p-3 rounded-xl border border-slate-800">
             <div>
-              <span className="text-[10px] text-slate-500 uppercase">UAV Liên quan</span>
-              <p className="font-bold text-white text-xs">{c.uav_a_id} ⚔️ {c.uav_b_id}</p>
+              <span className="text-[10px] text-slate-500 uppercase">
+                {c.conflict_type === 'UAV_NFZ' ? 'UAV & Vùng cấm' : 'UAV Liên quan'}
+              </span>
+              <p className="font-bold text-white text-xs">
+                {c.conflict_type === 'UAV_NFZ'
+                  ? `${c.uav_a_id} ⛔ ${c.zone_name || c.uav_b_id}`
+                  : `${c.uav_a_id} ⚔️ ${c.uav_b_id}`}
+              </p>
             </div>
             <div>
               <span className="text-[10px] text-slate-500 uppercase">Khoảng cách CPA</span>
@@ -133,8 +139,13 @@ export const TacticalReportModal: React.FC = () => {
             </p>
             {session.approved_by && (
               <p className="text-[10px] text-slate-500">
-                Xác nhận bởi: <span className="text-slate-300 font-mono">{session.approved_by}</span> lúc {session.approval_timestamp}
+                Xác nhận bởi: <span className="text-slate-300 font-mono">{session.approved_by}</span> lúc{' '}
+                {session.approval_timestamp}
+                {session.solver_used ? ` · Thuật toán: ${session.solver_used}` : ''}
               </p>
+            )}
+            {session.command_details && (
+              <p className="text-[10px] text-cyan-300 font-mono">{session.command_details}</p>
             )}
           </div>
         </div>

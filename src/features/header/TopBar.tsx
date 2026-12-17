@@ -1,4 +1,5 @@
 import { useMonitoringStore } from '../../stores/useMonitoringStore';
+import { useTacticalStore } from '../../stores/useTacticalStore';
 import { Radio, Wifi, WifiOff, RefreshCw, Settings, Sliders, ShieldAlert, Play, Pause, Zap, Navigation } from 'lucide-react';
 
 interface TopBarProps {
@@ -25,6 +26,13 @@ export const TopBar: React.FC<TopBarProps> = ({ onOpenUserView }) => {
     startConflictDemo,
     stopConflictDemo,
   } = useMonitoringStore();
+
+  const {
+    conflicts,
+    tacticalPanelOpen,
+    backendConnected,
+    toggleTacticalPanel,
+  } = useTacticalStore();
 
   const totalUavs = Object.keys(uavStates).length;
   const criticalAlertsCount = alerts.filter((a) => !a.acknowledged && a.severity === 'CRITICAL').length;
@@ -92,11 +100,11 @@ export const TopBar: React.FC<TopBarProps> = ({ onOpenUserView }) => {
           </button>
         </div>
 
-        {/* 1-Click AI Tactical Conflict Demo Trigger */}
+        {/* 1-Click Tactical Conflict Demo Trigger */}
         <button
           type="button"
           onClick={() => (conflictDemoActive ? stopConflictDemo() : startConflictDemo())}
-          title="Chạy nhanh kịch bản 2 UAV xung đột để kiểm thử engine phân tách AI 3D"
+          title="Chạy nhanh kịch bản 2 UAV xung đột để kiểm thử module chiến thuật Khối 5 (:8002)"
           className={`flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded-lg border transition-all ${
             conflictDemoActive
               ? 'bg-rose-600/90 border-rose-400 text-white animate-pulse'
@@ -104,7 +112,32 @@ export const TopBar: React.FC<TopBarProps> = ({ onOpenUserView }) => {
           }`}
         >
           <Zap className="w-3.5 h-3.5" />
-          <span>{conflictDemoActive ? 'Dừng Xung đột' : 'Xung đột AI'}</span>
+          <span>{conflictDemoActive ? 'Dừng XĐ Demo' : 'Mô phỏng XĐ'}</span>
+        </button>
+
+        {/* Toggle Khối 5 Tactical Panel */}
+        <button
+          type="button"
+          onClick={toggleTacticalPanel}
+          title={
+            backendConnected
+              ? 'Mở bảng Xử lý Xung đột Chiến thuật (Khối 5 :8002 Online)'
+              : 'Mở bảng Xử lý Xung đột Chiến thuật (Khối 5 :8002 Offline — dùng Fallback)'
+          }
+          className={`flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded-lg border transition-all ${
+            tacticalPanelOpen
+              ? 'bg-cyan-600/90 border-cyan-400 text-white'
+              : conflicts.length > 0
+              ? 'bg-rose-950/80 border-rose-500/80 text-rose-200 animate-pulse'
+              : 'bg-slate-900 border-slate-700 text-slate-200 hover:border-cyan-500/60'
+          }`}
+        >
+          <span
+            className={`w-2 h-2 rounded-full ${
+              backendConnected ? 'bg-emerald-400' : 'bg-amber-400'
+            }`}
+          />
+          <span>Khối 5{conflicts.length > 0 ? ` (${conflicts.length})` : ''}</span>
         </button>
 
         {/* 1-Click User Top-Down View (GrabFood-style tracker) */}

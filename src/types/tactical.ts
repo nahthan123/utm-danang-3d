@@ -3,18 +3,39 @@
  * Frontend TypeScript types matching Part 5 FastAPI schemas.
  */
 
-import { GeoPosition3D, UAVFlightStatus } from './telemetry';
+import { GeoPosition3D } from './telemetry';
 import { DataConfidence } from './monitoring';
 
 export type ConflictSeverity = 'CRITICAL' | 'WARNING' | 'ADVISORY';
+export type ConflictType = 'UAV_UAV' | 'UAV_NFZ';
+export type EncounterGeometry =
+  | 'HEAD_ON'
+  | 'CROSSING_RIGHT'
+  | 'CROSSING_LEFT'
+  | 'OVERTAKING'
+  | 'VERTICAL_CONVERGENCE'
+  | 'NFZ_INTRUSION'
+  | 'UNKNOWN';
+export type TacticalSolverName = 'hybrid' | 'rule_based' | 'velocity_obstacle';
+
+export interface TacticalAlgorithmInfo {
+  name: TacticalSolverName;
+  description: string;
+}
 
 export interface ConflictDetectionResult {
   conflict_id: string;
+  conflict_type?: ConflictType;
   uav_a_id: string;
   uav_b_id: string;
+  zone_id?: string | null;
+  zone_name?: string | null;
+  encounter_geometry?: EncounterGeometry;
   severity: ConflictSeverity;
   detected_at: string;
   time_to_cpa_seconds: number;
+  time_to_los_seconds?: number | null;
+  los_duration_seconds?: number | null;
   cpa_timestamp: string;
   cpa_horizontal_distance_m: number;
   cpa_vertical_distance_m: number;
@@ -51,6 +72,7 @@ export interface ConstraintCheckResult {
   within_performance_envelope: boolean;
   within_plan_deviation_budget: boolean;
   data_freshness_adequate: boolean;
+  within_altitude_bounds?: boolean;
   is_feasible: boolean;
   rejection_reasons: string[];
 }
@@ -60,11 +82,13 @@ export interface ResolutionOption {
   conflict_id: string;
   target_uav_id: string;
   uav_type: string;
+  solver_name?: string;
   adjustment: ResolutionAdjustment;
   projected_trajectory: ProjectedTrajectoryPoint[];
   constraint_check: ConstraintCheckResult;
   plan_deviation_score: number;
   risk_reduction_score: number;
+  score_breakdown?: Record<string, number>;
   ai_confidence_score?: number;
   composite_rank_score: number;
   selection_rationale: string;
@@ -92,6 +116,7 @@ export type TacticalResolutionLifecycle =
 export interface TacticalResolutionSession {
   session_id: string;
   conflict: ConflictDetectionResult;
+  solver_used?: string;
   lifecycle_state: TacticalResolutionLifecycle;
   proposed_options: ResolutionOption[];
   selected_option_id?: string;
@@ -99,6 +124,8 @@ export interface TacticalResolutionSession {
   approval_timestamp?: string;
   command_id?: string;
   command_ack_status?: string;
+  command_execution_mode?: string;
+  command_details?: string;
   verification_status?: string;
   verification_details?: string;
   created_at: string;

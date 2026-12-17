@@ -139,7 +139,11 @@ interface MonitoringStoreState {
   setSimulationSpeed: (speed: number) => void;
   startConflictDemo: () => void;
   stopConflictDemo: () => void;
-  executeTacticalManeuver: (uavId: string, adjustment: ResolutionAdjustment) => void;
+  executeTacticalManeuver: (
+    uavId: string,
+    adjustment: ResolutionAdjustment,
+    options?: { skipKhoi2Dispatch?: boolean; commandDetails?: string }
+  ) => void;
 
   // Internal Data Pipeline
   ingestMessage: (msg: IngestibleMessage) => void;
@@ -474,26 +478,30 @@ export const useMonitoringStore = create<MonitoringStoreState>((set, get) => ({
     set({ conflictDemoActive: false });
   },
 
-  executeTacticalManeuver: (uavId: string, adjustment: ResolutionAdjustment) => {
+  executeTacticalManeuver: (
+    uavId: string,
+    adjustment: ResolutionAdjustment,
+    options?: { skipKhoi2Dispatch?: boolean; commandDetails?: string }
+  ) => {
     const store = get();
     if (activeDataSource instanceof DemoDataSource) {
       activeDataSource.applyTacticalManeuver(uavId, adjustment);
-    } else if (store.mode === 'LIVE') {
-      // Forward tactical adjustment command directly to Khối 2 PX4 simulator (:8001/api/commands)
+    } else if (store.mode === 'LIVE' && !options?.skipKhoi2Dispatch) {
+      // Fallback dispatch directly to Khối 2 PX4 simulator (:8001/api/commands) when Khối 5 didn't dispatch via HTTP
       const cmdUrl = resolveCommandsUrl(store.wsUrl);
       let commandType: string | null = null;
       let parameters: Record<string, unknown> = {};
       if (adjustment.action_type === 'ALTITUDE_CHANGE') {
         commandType = 'CHANGE_ALTITUDE';
         parameters = {
-          target_altitude_m: adjustment.target_altitude_m,
-          delta_m: adjustment.altitude_delta_m,
+          ...(adjustment.target_altitude_m !== undefined ? { target_altitude_m: adjustment.target_altitude_m } : {}),
+          ...(adjustment.altitude_delta_m !== undefined ? { delta_m: adjustment.altitude_delta_m } : {}),
         };
       } else if (adjustment.action_type === 'HEADING_CHANGE') {
         commandType = 'CHANGE_HEADING';
         parameters = {
-          target_heading_deg: adjustment.target_heading_deg,
-          delta_deg: adjustment.heading_delta_deg,
+          ...(adjustment.target_heading_deg !== undefined ? { target_heading_deg: adjustment.target_heading_deg } : {}),
+          ...(adjustment.heading_delta_deg !== undefined ? { delta_deg: adjustment.heading_delta_deg } : {}),
         };
       } else if (adjustment.action_type === 'SPEED_CHANGE') {
         commandType = 'CHANGE_SPEED';
@@ -503,7 +511,22 @@ export const useMonitoringStore = create<MonitoringStoreState>((set, get) => ({
           (adjustment.speed_delta_mps !== undefined
             ? Math.max(0, currentSpeed + adjustment.speed_delta_mps)
             : currentSpeed);
-        parameters = { target_speed_mps: targetSpeed };
+        parameters = {
+          target_speed_mps: targetSpeed,
+          ...(adjustment.speed_delta_mps !== undefined ? { speed_delta_mps: adjustment.speed_delta_mps } : {}),
+        };
+      } else if (adjustment.action_type === 'COMPOUND') {
+        commandType = 'COMPOUND';
+        parameters = {
+          ...(adjustment.target_altitude_m !== undefined ? { target_altitude_m: adjustment.target_altitude_m } : {}),
+          ...(adjustment.altitude_delta_m !== undefined ? { delta_m: adjustment.altitude_delta_m } : {}),
+          ...(adjustment.target_heading_deg !== undefined ? { target_heading_deg: adjustment.target_heading_deg } : {}),
+          ...(adjustment.heading_delta_deg !== undefined ? { delta_deg: adjustment.heading_delta_deg } : {}),
+          ...(adjustment.target_ground_speed_mps !== undefined
+            ? { target_speed_mps: adjustment.target_ground_speed_mps }
+            : {}),
+          ...(adjustment.speed_delta_mps !== undefined ? { speed_delta_mps: adjustment.speed_delta_mps } : {}),
+        };
       }
       if (commandType) {
         void fetch(cmdUrl, {
@@ -515,17 +538,27 @@ export const useMonitoringStore = create<MonitoringStoreState>((set, get) => ({
     }
     const detailText =
       adjustment.action_type === 'ALTITUDE_CHANGE'
-        ? `lệnh leo cao ${adjustment.altitude_delta_m ?? 35}m (đích ${adjustment.target_altitude_m}m)`
+        ? `lệnh đổi độ cao ${adjustment.altitude_delta_m ?? 35}m (đích ${adjustment.target_altitude_m}m)`
         : adjustment.action_type === 'SPEED_CHANGE'
         ? `lệnh điều chỉnh tốc độ (${adjustment.target_ground_speed_mps ?? adjustment.speed_delta_mps ?? ''} m/s)`
-        : `lệnh chuyển hướng +${adjustment.heading_delta_deg ?? 35}°`;
+        : adjustment.action_type === 'COMPOUND'
+        ? `lệnh kết hợp (${[
+            adjustment.altitude_delta_m !== undefined ? `ΔZ ${adjustment.altitude_delta_m}m` : null,
+            adjustment.heading_delta_deg !== undefined ? `ΔHDG ${adjustment.heading_delta_deg}°` : null,
+            adjustment.speed_delta_mps !== undefined ? `ΔV ${adjustment.speed_delta_mps}m/s` : null,
+          ]
+            .filter(Boolean)
+            .join(', ')})`
+        : `lệnh chuyển hướng ${adjustment.heading_delta_deg ?? 35}°`;
     const alert: MonitoringAlert = {
       alert_id: `ALT-MANEUVER-${Date.now()}`,
       severity: 'INFO',
       source: 'TACTICAL_CONFLICT_PART5',
       uav_id: uavId,
       title: `Đang thực thi né xung đột (${uavId})`,
-      description: `Đã truyền ${detailText} tới ${uavId}. Theo dõi tách phân cách an toàn trên 3D.`,
+      description: options?.commandDetails
+        ? `${options.commandDetails} — Theo dõi tách phân cách an toàn trên 3D.`
+        : `Đã truyền ${detailText} tới ${uavId}. Theo dõi tách phân cách an toàn trên 3D.`,
       timestamp: new Date().toISOString(),
       acknowledged: false,
     };

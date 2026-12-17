@@ -956,11 +956,15 @@ export const City3DViewer: React.FC = () => {
         )
       );
 
-      // Floating CPA warning sprite
+      // Floating CPA / NFZ warning sprite
       const cpaBadge = createOrUpdateLabelSprite(
         undefined,
-        `⚠ CPA XUNG ĐỘT (${c.time_to_cpa_seconds}s)`,
-        `Khoảng cách: ${c.cpa_horizontal_distance_m}m • ΔZ: ${c.cpa_vertical_distance_m}m`,
+        c.conflict_type === 'UAV_NFZ'
+          ? `⛔ XÂM NHẬP NFZ (${c.time_to_cpa_seconds}s)`
+          : `⚠ CPA XUNG ĐỘT (${c.time_to_cpa_seconds}s)`,
+        c.conflict_type === 'UAV_NFZ'
+          ? `${c.uav_a_id} → ${c.zone_name || c.uav_b_id}`
+          : `Khoảng cách: ${c.cpa_horizontal_distance_m}m • ΔZ: ${c.cpa_vertical_distance_m}m`,
         '#ef4444',
         false
       );

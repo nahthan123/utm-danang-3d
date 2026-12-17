@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useMonitoringStore } from '../../stores/useMonitoringStore';
-import { X, Globe, Wifi, Save, Radio } from 'lucide-react';
+import { useTacticalStore } from '../../stores/useTacticalStore';
+import { X, Globe, Wifi, Save, Radio, ShieldAlert } from 'lucide-react';
 
 export const SettingsModal: React.FC = () => {
   const settingsModalOpen = useMonitoringStore((state) => state.settingsModalOpen);
@@ -24,10 +25,19 @@ const SettingsModalContent: React.FC = () => {
     setMode,
   } = useMonitoringStore();
 
+  const {
+    tacticalApiUrl,
+    liveTacticalEnabled,
+    setTacticalApiUrl,
+    setLiveTacticalEnabled,
+  } = useTacticalStore();
+
   const [inputWsUrl, setInputWsUrl] = useState(wsUrl);
   const [inputOpsWsUrl, setInputOpsWsUrl] = useState(opsWsUrl);
   const [inputVuongUrl, setInputVuongUrl] = useState(vuongOutboundUrl);
   const [inputVuongEnabled, setInputVuongEnabled] = useState(vuongOutboundEnabled);
+  const [inputTacticalUrl, setInputTacticalUrl] = useState(tacticalApiUrl);
+  const [inputLiveTactical, setInputLiveTactical] = useState(liveTacticalEnabled);
 
   const handleSave = () => {
     setWsUrl(inputWsUrl.trim() || 'ws://localhost:8001/ws/telemetry');
@@ -36,6 +46,8 @@ const SettingsModalContent: React.FC = () => {
       inputVuongUrl.trim() || 'http://localhost:8080/api/integration/monitoring-updates'
     );
     setVuongOutboundEnabled(inputVuongEnabled);
+    setTacticalApiUrl(inputTacticalUrl.trim() || 'http://127.0.0.1:8002/api/tactical');
+    setLiveTacticalEnabled(inputLiveTactical);
     setSettingsModalOpen(false);
   };
 
@@ -46,6 +58,8 @@ const SettingsModalContent: React.FC = () => {
       inputVuongUrl.trim() || 'http://localhost:8080/api/integration/monitoring-updates'
     );
     setVuongOutboundEnabled(inputVuongEnabled);
+    setTacticalApiUrl(inputTacticalUrl.trim() || 'http://127.0.0.1:8002/api/tactical');
+    setLiveTacticalEnabled(inputLiveTactical);
     setMode('LIVE');
     setSettingsModalOpen(false);
   };
@@ -122,6 +136,31 @@ const SettingsModalContent: React.FC = () => {
                 className="rounded bg-slate-800 border-slate-700 text-emerald-500 focus:ring-0"
               />
               <span>Tự động gửi tiến độ lộ trình (2s/lần) &amp; quyết định bay về Khối 1 (UTM Ops)</span>
+            </label>
+          </div>
+
+          {/* Standalone Khối 5 Tactical Deconfliction Engine */}
+          <div className="space-y-1.5">
+            <label htmlFor="tactical-api-url" className="font-semibold text-slate-300 flex items-center gap-1.5">
+              <ShieldAlert className="w-4 h-4 text-rose-400" />
+              Module Chiến thuật Khối 5 — utm-tactical (REST API)
+            </label>
+            <input
+              id="tactical-api-url"
+              type="text"
+              value={inputTacticalUrl}
+              onChange={(e) => setInputTacticalUrl(e.target.value)}
+              placeholder="http://127.0.0.1:8002/api/tactical"
+              className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-lg text-slate-100 font-mono"
+            />
+            <label className="flex items-center gap-2 text-slate-300 cursor-pointer pt-0.5">
+              <input
+                type="checkbox"
+                checked={inputLiveTactical}
+                onChange={(e) => setInputLiveTactical(e.target.checked)}
+                className="rounded bg-slate-800 border-slate-700 text-cyan-500 focus:ring-0"
+              />
+              <span>Tự động quét xung đột 3D &amp; NFZ trong chế độ LIVE qua Khối 5 (:8002)</span>
             </label>
           </div>
 
