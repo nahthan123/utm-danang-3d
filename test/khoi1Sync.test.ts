@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeKhoi1FlightPlan } from '../src/services/dispatch/Khoi1SyncService';
+import {
+  DANANG_3D_MAP_BOUNDS,
+  isInsideDaNang3DMap,
+  normalizeKhoi1FlightPlan,
+} from '../src/services/dispatch/Khoi1SyncService';
 import { TelemetrySynchronizer } from '../src/services/synchronizer/TelemetrySynchronizer';
 import { UAVTelemetryMessage } from '../src/types/telemetry';
 
@@ -96,5 +100,32 @@ describe('Khối 1 Sync Normalization & UVIN Matching', () => {
     expect(state.plan_deviation).toBeDefined();
     expect(state.plan_deviation?.within_corridor).toBe(true);
     expect(state.plan_deviation?.cross_track_error_m).toBe(0);
+  });
+
+  it('maps out-of-bounds Khối 1 test coordinates inside the 20 km² Da Nang 3D map footprint', () => {
+    const mapped = normalizeKhoi1FlightPlan({
+      plan_id: 'bf3b7aab-ac81-42f6-b319-badc12cdbed1',
+      uav_id: 'qwe-01',
+      status: 'APPROVED',
+      waypoints: [
+        { latitude: 78, longitude: 87, altitude: 110, time: '2026-12-18T07:00:00Z' },
+        { latitude: 77, longitude: 88, altitude: 100, time: '2026-12-18T07:45:00Z' },
+      ],
+    });
+
+    expect(mapped).not.toBeNull();
+    expect(mapped?.waypoints).toHaveLength(2);
+    // Exact SHA-256 parity with Khối 2 mavlink_bridge._normalize_waypoints_to_danang_mvp
+    expect(mapped?.waypoints[0].latitude).toBe(16.063357);
+    expect(mapped?.waypoints[0].longitude).toBe(108.228812);
+    expect(mapped?.waypoints[1].latitude).toBe(16.056857);
+    expect(mapped?.waypoints[1].longitude).toBe(108.234);
+    for (const wp of mapped!.waypoints) {
+      expect(isInsideDaNang3DMap(wp.latitude, wp.longitude)).toBe(true);
+      expect(wp.latitude).toBeGreaterThanOrEqual(DANANG_3D_MAP_BOUNDS.latMin);
+      expect(wp.latitude).toBeLessThanOrEqual(DANANG_3D_MAP_BOUNDS.latMax);
+      expect(wp.longitude).toBeGreaterThanOrEqual(DANANG_3D_MAP_BOUNDS.lonMin);
+      expect(wp.longitude).toBeLessThanOrEqual(DANANG_3D_MAP_BOUNDS.lonMax);
+    }
   });
 });

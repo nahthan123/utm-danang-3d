@@ -1,5 +1,188 @@
 import { AltitudeReference, FlightPlan, RestrictedZone, UAVType, Waypoint4D } from '../../types/telemetry';
 
+export const DANANG_3D_MAP_BOUNDS = {
+  latMin: 16.038,
+  latMax: 16.0781,
+  lonMin: 108.2058,
+  lonMax: 108.2476,
+};
+
+const INNER_LAT_MIN = 16.056;
+const INNER_LAT_MAX = 16.076;
+const INNER_LON_MIN = 108.217;
+const INNER_LON_MAX = 108.234;
+
+const SHA256_K = [
+  0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+  0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+  0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+  0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+  0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+  0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+  0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+  0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
+];
+
+function rotr(value: number, bits: number): number {
+  return (value >>> bits) | (value << (32 - bits));
+}
+
+/**
+ * Synchronous SHA-256 first-3-bytes helper matching Python `hashlib.sha256(seed.encode('utf-8')).digest()[:3]`
+ * so Khối 4 and Khối 2 map out-of-bounds test routes to identical Da Nang coordinates.
+ */
+function sha256First3Bytes(input: string): [number, number, number] {
+  const bytes = Array.from(new TextEncoder().encode(input));
+  const bitLen = bytes.length * 8;
+  bytes.push(0x80);
+  while ((bytes.length % 64) !== 56) {
+    bytes.push(0);
+  }
+  const hiBits = Math.floor(bitLen / 0x100000000);
+  const loBits = bitLen >>> 0;
+  bytes.push(
+    (hiBits >>> 24) & 0xff,
+    (hiBits >>> 16) & 0xff,
+    (hiBits >>> 8) & 0xff,
+    hiBits & 0xff,
+    (loBits >>> 24) & 0xff,
+    (loBits >>> 16) & 0xff,
+    (loBits >>> 8) & 0xff,
+    loBits & 0xff
+  );
+
+  let h0 = 0x6a09e667;
+  let h1 = 0xbb67ae85;
+  let h2 = 0x3c6ef372;
+  let h3 = 0xa54ff53a;
+  let h4 = 0x510e527f;
+  let h5 = 0x9b05688c;
+  let h6 = 0x1f83d9ab;
+  let h7 = 0x5be0cd19;
+
+  const w = new Uint32Array(64);
+  for (let offset = 0; offset < bytes.length; offset += 64) {
+    for (let i = 0; i < 16; i++) {
+      const j = offset + i * 4;
+      w[i] = ((bytes[j] << 24) | (bytes[j + 1] << 16) | (bytes[j + 2] << 8) | bytes[j + 3]) >>> 0;
+    }
+    for (let i = 16; i < 64; i++) {
+      const s0 = (rotr(w[i - 15], 7) ^ rotr(w[i - 15], 18) ^ (w[i - 15] >>> 3)) >>> 0;
+      const s1 = (rotr(w[i - 2], 17) ^ rotr(w[i - 2], 19) ^ (w[i - 2] >>> 10)) >>> 0;
+      w[i] = (w[i - 16] + s0 + w[i - 7] + s1) >>> 0;
+    }
+
+    let a = h0;
+    let b = h1;
+    let c = h2;
+    let d = h3;
+    let e = h4;
+    let f = h5;
+    let g = h6;
+    let h = h7;
+
+    for (let i = 0; i < 64; i++) {
+      const S1 = (rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25)) >>> 0;
+      const ch = ((e & f) ^ (~e & g)) >>> 0;
+      const temp1 = (h + S1 + ch + SHA256_K[i] + w[i]) >>> 0;
+      const S0 = (rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22)) >>> 0;
+      const maj = ((a & b) ^ (a & c) ^ (b & c)) >>> 0;
+      const temp2 = (S0 + maj) >>> 0;
+      h = g;
+      g = f;
+      f = e;
+      e = (d + temp1) >>> 0;
+      d = c;
+      c = b;
+      b = a;
+      a = (temp1 + temp2) >>> 0;
+    }
+
+    h0 = (h0 + a) >>> 0;
+    h1 = (h1 + b) >>> 0;
+    h2 = (h2 + c) >>> 0;
+    h3 = (h3 + d) >>> 0;
+    h4 = (h4 + e) >>> 0;
+    h5 = (h5 + f) >>> 0;
+    h6 = (h6 + g) >>> 0;
+    h7 = (h7 + h) >>> 0;
+  }
+
+  return [(h0 >>> 24) & 0xff, (h0 >>> 16) & 0xff, (h0 >>> 8) & 0xff];
+}
+
+function clampVal(value: number, low: number, high: number): number {
+  return Math.min(high, Math.max(low, value));
+}
+
+function normalizeAltToMapRange(alt: number): number {
+  if (alt >= 10 && alt <= 180) return Math.round(alt * 10) / 10;
+  return Math.round(clampVal(alt, 35, 120) * 10) / 10;
+}
+
+export function isInsideDaNang3DMap(lat: number, lon: number): boolean {
+  return (
+    lat >= DANANG_3D_MAP_BOUNDS.latMin &&
+    lat <= DANANG_3D_MAP_BOUNDS.latMax &&
+    lon >= DANANG_3D_MAP_BOUNDS.lonMin &&
+    lon <= DANANG_3D_MAP_BOUNDS.lonMax
+  );
+}
+
+/**
+ * Keeps real routes inside the 20 km² Da Nang 3D LOD map unchanged, and deterministically projects
+ * any out-of-bounds test waypoints into the safe inner urban corridor around Dragon Bridge / Han River.
+ */
+export function normalizeWaypointsToDaNang3DMap(waypoints: Waypoint4D[], seedKey: string): Waypoint4D[] {
+  if (
+    waypoints.length === 0 ||
+    waypoints.every((wp) => isInsideDaNang3DMap(wp.latitude, wp.longitude))
+  ) {
+    return waypoints;
+  }
+
+  const [b0, b1, b2] = sha256First3Bytes(seedKey);
+  const lat0 = 16.06 + (b0 / 255) * 0.008;
+  const lon0 = 108.221 + (b1 / 255) * 0.008;
+
+  const baseLat = waypoints[0].latitude;
+  const baseLon = waypoints[0].longitude;
+  const dLats = waypoints.map((wp) => wp.latitude - baseLat);
+  const dLons = waypoints.map((wp) => wp.longitude - baseLon);
+  const maxSpan = Math.max(
+    ...dLats.map((v) => Math.abs(v)),
+    ...dLons.map((v) => Math.abs(v))
+  );
+
+  if (maxSpan < 1e-6) {
+    const angle = (b2 / 255) * Math.PI * 2;
+    const count = waypoints.length;
+    return waypoints.map((wp, idx) => {
+      const t = count > 1 ? idx / (count - 1) : 0;
+      const lat = clampVal(lat0 + Math.sin(angle) * 0.0055 * t, INNER_LAT_MIN, INNER_LAT_MAX);
+      const lon = clampVal(lon0 + Math.cos(angle) * 0.0055 * t, INNER_LON_MIN, INNER_LON_MAX);
+      return {
+        ...wp,
+        latitude: Number(lat.toFixed(6)),
+        longitude: Number(lon.toFixed(6)),
+        altitude_m: normalizeAltToMapRange(wp.altitude_m),
+      };
+    });
+  }
+
+  const scale = 0.0065 / maxSpan;
+  return waypoints.map((wp, idx) => {
+    const lat = clampVal(lat0 + dLats[idx] * scale, INNER_LAT_MIN, INNER_LAT_MAX);
+    const lon = clampVal(lon0 + dLons[idx] * scale, INNER_LON_MIN, INNER_LON_MAX);
+    return {
+      ...wp,
+      latitude: Number(lat.toFixed(6)),
+      longitude: Number(lon.toFixed(6)),
+      altitude_m: normalizeAltToMapRange(wp.altitude_m),
+    };
+  });
+}
+
 export interface Khoi1SafetyConfig {
   id: string;
   code: string;
@@ -156,6 +339,8 @@ export function normalizeKhoi1FlightPlan(raw: Record<string, unknown>): FlightPl
 
   if (waypoints.length < 2) return null;
 
+  const mappedWaypoints = normalizeWaypointsToDaNang3DMap(waypoints, planId);
+
   const droneType = normalizeDroneType(raw.drone_type ?? raw.droneType);
   const uvin = pickString(raw, 'uvin') ?? null;
   const regRaw = pickString(raw, 'registration_status', 'registrationStatus');
@@ -219,7 +404,7 @@ export function normalizeKhoi1FlightPlan(raw: Record<string, unknown>): FlightPl
     corridor_width_m: 50,
     altitude_corridor_m: 15,
     time_tolerance_s: 10,
-    waypoints,
+    waypoints: mappedWaypoints,
     status,
   };
 }
@@ -283,6 +468,14 @@ export function normalizeKhoi1Geozone(raw: Record<string, unknown>): RestrictedZ
   if (!code || !name || !Number.isFinite(lat) || !Number.isFinite(lng) || !Number.isFinite(radius) || radius <= 0) {
     return null;
   }
+  const inBroadDaNang = lat >= 15.95 && lat <= 16.2 && lng >= 108.1 && lng <= 108.35;
+  let mappedLat = lat;
+  let mappedLng = lng;
+  if (!inBroadDaNang) {
+    const [b0, b1] = sha256First3Bytes(code);
+    mappedLat = Number((16.048 + (b0 / 255) * 0.02).toFixed(6));
+    mappedLng = Number((108.216 + (b1 / 255) * 0.02).toFixed(6));
+  }
   const zoneType = (pickString(raw, 'zoneType') || 'NFZ').toUpperCase();
   const category = (pickString(raw, 'category') || 'STATIC').toUpperCase();
   const minAlt = Number(raw.minAltitudeM ?? 0);
@@ -302,7 +495,7 @@ export function normalizeKhoi1Geozone(raw: Record<string, unknown>): RestrictedZ
     type: mappedType,
     min_altitude_m: Number.isFinite(minAlt) ? minAlt : 0,
     max_altitude_m: Number.isFinite(maxAlt) ? maxAlt : 120,
-    boundary: circleToPolygon(lat, lng, radius),
+    boundary: circleToPolygon(mappedLat, mappedLng, radius),
     color,
     active: raw.active !== false,
     notes: pickString(raw, 'description') || `Đồng bộ từ Khối 1 (${code})`,

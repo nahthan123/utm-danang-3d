@@ -20,6 +20,8 @@ import {
   Server,
   Shield,
   Radio,
+  ChevronUp,
+  ChevronDown,
 } from 'lucide-react';
 
 const SOLVER_OPTIONS: Array<{ id: TacticalSolverName; label: string; title: string }> = [
@@ -35,6 +37,25 @@ const GEOMETRY_LABELS: Record<string, string> = {
   OVERTAKING: 'Vượt cùng chiều',
   VERTICAL_CONVERGENCE: 'Hội tụ đứng',
   NFZ_INTRUSION: 'Xâm nhập NFZ',
+};
+
+const LIFECYCLE_LABELS: Record<string, string> = {
+  PENDING_APPROVAL: 'Chờ duyệt',
+  APPROVED: 'Đã duyệt',
+  EXECUTING: 'Đang né',
+  VERIFIED: 'Đã tách an toàn',
+  REJECTED: 'Đã từ chối',
+  FAILED: 'Lỗi gửi lệnh',
+  TIMEOUT: 'Hết thời gian',
+  NO_FEASIBLE_SOLUTION: 'Không có đường né',
+};
+
+const ACTION_LABELS: Record<string, string> = {
+  ALTITUDE_CHANGE: 'Đổi độ cao',
+  HEADING_CHANGE: 'Đổi hướng',
+  SPEED_CHANGE: 'Đổi tốc độ',
+  HOVER_HOLD: 'Giữ vị trí',
+  COMBINED: 'Đổi hướng + cao',
 };
 
 function formatPortLabel(apiUrl: string): string {
@@ -70,6 +91,8 @@ export const TacticalConflictPanel: React.FC = () => {
   } = useTacticalStore();
 
   const { mode, khoi1SafetyConfig, focusUav } = useMonitoringStore();
+  const [collapsed, setCollapsed] = useState(false);
+  const [showInfeasible, setShowInfeasible] = useState(false);
   const [rejectModalSessionId, setRejectModalSessionId] = useState<string | null>(null);
   const [rejectReason, setRejectReason] = useState<string>('Phi công báo kiểm soát thủ công');
 
@@ -88,16 +111,63 @@ export const TacticalConflictPanel: React.FC = () => {
     setRejectModalSessionId(null);
   };
 
+  if (collapsed) {
+    return (
+      <div className="absolute top-16 left-4 z-30 flex items-center gap-2 bg-slate-950/95 backdrop-blur-xl border border-slate-700/80 rounded-xl shadow-xl px-3 py-2 font-sans select-none">
+        <button
+          type="button"
+          onClick={() => setCollapsed(false)}
+          className="flex items-center gap-2 text-left hover:text-white transition-colors"
+          title="Mở rộng bảng Xử lý Xung đột Chiến thuật (Khối 5)"
+        >
+          <ShieldAlert className="w-4 h-4 text-rose-400 shrink-0" />
+          <span className="text-xs font-bold text-white tracking-wide uppercase">
+            Khối 5
+          </span>
+          <span
+            className={`w-2 h-2 rounded-full shrink-0 ${
+              backendConnected ? 'bg-emerald-400' : 'bg-amber-400'
+            }`}
+            title={backendConnected ? `Online (${hostPort})` : `Offline (${hostPort})`}
+          />
+          <span
+            className={`px-1.5 py-0.5 rounded text-[10px] font-semibold ${
+              sessionList.length > 0
+                ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40'
+                : 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
+            }`}
+          >
+            {sessionList.length > 0 ? `${sessionList.length} xung đột` : 'An toàn'}
+          </span>
+          <ChevronDown className="w-4 h-4 text-slate-300 shrink-0" />
+        </button>
+        <button
+          type="button"
+          onClick={() => setTacticalPanelOpen(false)}
+          className="p-1 text-slate-400 hover:text-white rounded hover:bg-slate-800"
+          title="Đóng bảng"
+        >
+          <X className="w-3.5 h-3.5" />
+        </button>
+      </div>
+    );
+  }
+
   return (
     <div className="absolute top-16 left-4 z-30 w-96 max-h-[calc(100vh-8rem)] flex flex-col bg-slate-950/95 backdrop-blur-xl border border-slate-700/80 rounded-xl shadow-2xl overflow-hidden font-sans select-none animate-in fade-in slide-in-from-left duration-200">
       {/* Header */}
-      <div className="p-3 bg-gradient-to-r from-slate-900 to-slate-950 border-b border-slate-800 flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <ShieldAlert className="w-5 h-5 text-rose-400" />
-          <div>
+      <div className="p-3 bg-gradient-to-r from-slate-900 to-slate-950 border-b border-slate-800 flex items-center justify-between gap-2">
+        <button
+          type="button"
+          onClick={() => setCollapsed(true)}
+          className="flex items-center gap-2 text-left flex-1 min-w-0 hover:opacity-90 transition-opacity"
+          title="Thu gọn thành tab"
+        >
+          <ShieldAlert className="w-5 h-5 text-rose-400 shrink-0" />
+          <div className="min-w-0">
             <h2 className="text-xs font-bold text-white tracking-wide uppercase flex items-center gap-1.5">
-              <span>Xử lý Xung đột Chiến thuật</span>
-              <span className="text-[10px] font-mono text-cyan-400">(Khối 5)</span>
+              <span className="truncate">Xử lý Xung đột Chiến thuật</span>
+              <span className="text-[10px] font-mono text-cyan-400 shrink-0">(Khối 5)</span>
             </h2>
             <div className="flex items-center gap-2 text-[10px] text-slate-400">
               <span className="flex items-center gap-1">
@@ -113,15 +183,26 @@ export const TacticalConflictPanel: React.FC = () => {
               )}
             </div>
           </div>
-        </div>
-
-        <button
-          onClick={() => setTacticalPanelOpen(false)}
-          className="p-1 text-slate-400 hover:text-white rounded hover:bg-slate-800"
-          title="Đóng bảng"
-        >
-          <X className="w-4 h-4" />
         </button>
+
+        <div className="flex items-center gap-1 shrink-0">
+          <button
+            type="button"
+            onClick={() => setCollapsed(true)}
+            className="p-1 text-slate-400 hover:text-white rounded hover:bg-slate-800"
+            title="Thu gọn thành tab"
+          >
+            <ChevronUp className="w-4 h-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setTacticalPanelOpen(false)}
+            className="p-1 text-slate-400 hover:text-white rounded hover:bg-slate-800"
+            title="Đóng bảng"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
       </div>
 
       {/* Deterministic Solver Selector */}
@@ -202,9 +283,23 @@ export const TacticalConflictPanel: React.FC = () => {
             const c = session.conflict;
             const isSelected = activeSession?.session_id === session.session_id;
             const isNfzConflict = c.conflict_type === 'UAV_NFZ';
-            const geometryLabel = c.encounter_geometry
-              ? GEOMETRY_LABELS[c.encounter_geometry] || c.encounter_geometry
-              : null;
+            const geometryLabel =
+              !isNfzConflict && c.encounter_geometry
+                ? GEOMETRY_LABELS[c.encounter_geometry] || c.encounter_geometry
+                : null;
+            const feasibleOptions = session.proposed_options.filter(
+              (opt) => opt.constraint_check.is_feasible,
+            );
+            const infeasibleOptions = session.proposed_options.filter(
+              (opt) => !opt.constraint_check.is_feasible,
+            );
+            const visibleOptions = showInfeasible
+              ? [...feasibleOptions, ...infeasibleOptions]
+              : feasibleOptions;
+            const lifecycleLabel =
+              LIFECYCLE_LABELS[session.lifecycle_state] || session.lifecycle_state;
+            const timeLabel =
+              c.time_to_cpa_seconds <= 0 ? 'Đang chạm (0s)' : `Sau ${c.time_to_cpa_seconds}s`;
 
             return (
               <div
@@ -228,9 +323,9 @@ export const TacticalConflictPanel: React.FC = () => {
                       >
                         {c.severity === 'CRITICAL'
                           ? isNfzConflict
-                            ? 'XÂM NHẬP NFZ'
-                            : 'NGUY HIỂM (CPA)'
-                          : 'CẢNH BÁO'}
+                            ? 'Vào vùng cấm'
+                            : 'Nguy hiểm'
+                          : 'Cảnh báo'}
                       </span>
                       {geometryLabel && (
                         <span className="px-1.5 py-0.5 rounded text-[9px] font-mono bg-slate-800 text-slate-300 border border-slate-700">
@@ -239,7 +334,7 @@ export const TacticalConflictPanel: React.FC = () => {
                       )}
                     </div>
                     <span className="font-mono text-[10px] text-cyan-400 font-semibold shrink-0">
-                      T_CPA: {c.time_to_cpa_seconds}s
+                      {timeLabel}
                     </span>
                   </div>
 
@@ -275,11 +370,11 @@ export const TacticalConflictPanel: React.FC = () => {
 
                   <div className="grid grid-cols-2 gap-1.5 text-[10px] font-mono text-slate-400 bg-slate-950/60 p-1.5 rounded border border-slate-800/80">
                     <div>
-                      CPA Ngang:{' '}
+                      Cách ngang:{' '}
                       <span className="text-white font-bold">{c.cpa_horizontal_distance_m}m</span>
                     </div>
                     <div>
-                      CPA Đứng:{' '}
+                      Cách đứng:{' '}
                       <span className="text-white font-bold">{c.cpa_vertical_distance_m}m</span>
                     </div>
                     <div>
@@ -287,8 +382,8 @@ export const TacticalConflictPanel: React.FC = () => {
                       <span className="text-cyan-400">{session.solver_used || solver}</span>
                     </div>
                     <div>
-                      Trạng thái:{' '}
-                      <span className="text-amber-400 font-bold">{session.lifecycle_state}</span>
+                      Kết quả:{' '}
+                      <span className="text-amber-400 font-bold">{lifecycleLabel}</span>
                     </div>
                   </div>
 
@@ -304,7 +399,8 @@ export const TacticalConflictPanel: React.FC = () => {
                   <div className="mt-3 pt-2.5 border-t border-slate-800 space-y-2">
                     <div className="flex items-center justify-between">
                       <span className="text-[11px] font-bold text-slate-300">
-                        Phương án Đề xuất ({session.proposed_options.length})
+                        Phương án né ({feasibleOptions.length} khả thi
+                        {infeasibleOptions.length > 0 ? ` · ${infeasibleOptions.length} vi phạm` : ''})
                       </span>
                       <button
                         onClick={() => openReportModal(session.session_id)}
@@ -312,13 +408,27 @@ export const TacticalConflictPanel: React.FC = () => {
                         title="Xem & Xuất báo cáo"
                       >
                         <FileText className="w-3 h-3" />
-                        <span>Báo cáo sự cố</span>
+                        <span>Báo cáo</span>
                       </button>
                     </div>
 
-                    {session.proposed_options.map((opt) => {
+                    {feasibleOptions.length === 0 && (
+                      <div className="p-2 rounded border border-amber-800/60 bg-amber-950/30 text-[10px] text-amber-200 space-y-1">
+                        <div className="font-semibold text-amber-300">
+                          Chưa có đường né an toàn tự động
+                        </div>
+                        <div className="text-slate-300">
+                          {infeasibleOptions[0]?.constraint_check.rejection_reasons[0] ||
+                            'UAV hiện đã ở quá sát hoặc nằm sẵn bên trong vùng hạn chế.'}
+                        </div>
+                      </div>
+                    )}
+
+                    {visibleOptions.map((opt) => {
                       const isPreviewing = previewedOption?.option_id === opt.option_id;
                       const check = opt.constraint_check;
+                      const actionLabel =
+                        ACTION_LABELS[opt.adjustment.action_type] || opt.adjustment.action_type;
 
                       return (
                         <div
@@ -326,12 +436,12 @@ export const TacticalConflictPanel: React.FC = () => {
                           className={`p-2 rounded border text-[11px] ${
                             check.is_feasible
                               ? 'bg-slate-950 border-slate-700/80'
-                              : 'bg-rose-950/20 border-rose-900/60 opacity-75'
+                              : 'bg-rose-950/20 border-rose-900/60 opacity-80'
                           }`}
                         >
                           <div className="flex items-center justify-between mb-1">
                             <span className="font-bold text-cyan-300">
-                              {opt.target_uav_id}: {opt.adjustment.action_type}
+                              {opt.target_uav_id}: {actionLabel}
                             </span>
                             <div className="flex items-center gap-1">
                               {opt.solver_name && (
@@ -390,15 +500,19 @@ export const TacticalConflictPanel: React.FC = () => {
                               )}
                           </div>
 
-                          {/* Rationale & Scoring */}
-                          <div className="text-[10px] text-slate-300 bg-slate-900 p-1.5 rounded mb-2 font-mono">
-                            {opt.selection_rationale}
-                          </div>
-
-                          {/* Rejection reasons if infeasible */}
-                          {!check.is_feasible && (
-                            <div className="text-[10px] text-rose-400 mb-2 space-y-0.5">
-                              {check.rejection_reasons.map((r, i) => (
+                          {/* Show single non-duplicated explanation */}
+                          {check.is_feasible ? (
+                            opt.selection_rationale && (
+                              <div className="text-[10px] text-slate-300 bg-slate-900 p-1.5 rounded mb-2">
+                                {opt.selection_rationale}
+                              </div>
+                            )
+                          ) : (
+                            <div className="text-[10px] text-rose-300 mb-2 space-y-0.5">
+                              {(check.rejection_reasons.length > 0
+                                ? check.rejection_reasons
+                                : [opt.selection_rationale]
+                              ).map((r, i) => (
                                 <div key={i}>• {r}</div>
                               ))}
                             </div>
@@ -443,12 +557,32 @@ export const TacticalConflictPanel: React.FC = () => {
                       );
                     })}
 
+                    {infeasibleOptions.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setShowInfeasible((v) => !v)}
+                        className="w-full py-1.5 px-2 rounded border border-slate-800 bg-slate-900/70 hover:bg-slate-800 text-[10px] text-slate-400 hover:text-slate-200 flex items-center justify-center gap-1 transition-colors"
+                      >
+                        {showInfeasible ? (
+                          <>
+                            <ChevronUp className="w-3 h-3" />
+                            <span>Ẩn {infeasibleOptions.length} phương án vi phạm</span>
+                          </>
+                        ) : (
+                          <>
+                            <ChevronDown className="w-3 h-3" />
+                            <span>Xem thêm {infeasibleOptions.length} phương án bị loại</span>
+                          </>
+                        )}
+                      </button>
+                    )}
+
                     {/* Operational Lifecycle Status Bar */}
                     {session.lifecycle_state !== 'PENDING_APPROVAL' && (
                       <div className="mt-2 p-2 rounded bg-slate-900 border border-slate-700 text-[10px] space-y-1">
                         <div className="flex items-center justify-between text-slate-300">
                           <span>Quy trình xử lý:</span>
-                          <span className="font-bold text-cyan-400">{session.lifecycle_state}</span>
+                          <span className="font-bold text-cyan-400">{lifecycleLabel}</span>
                         </div>
                         {session.approved_by && (
                           <div className="text-slate-400">
