@@ -5,8 +5,7 @@ Responsibilities:
 - Receives approved Flight Plans, Geozones, SafetyConfig, Drones, and Crew webhooks from Khối 1 (:8080)
 - Relays live telemetry streams over WebSocket (/ws/telemetry, /ws/flight-plans) to Khối 4 Frontend (:3000)
 
-Note: Tactical conflict detection & resolution runs in the standalone Khối 5 service (`utm-tactical`, port 8002).
-Legacy `/api/tactical/*` routes are disabled by default (set ENABLE_LEGACY_TACTICAL_ROUTES=true only for legacy testing).
+Note: Tactical conflict detection & resolution runs exclusively in the standalone Khối 5 service (`utm-tactical`, port 8002).
 """
 
 import os
@@ -71,10 +70,6 @@ load_local_env()
 from backend.app.api.flight_plan_routes import router as flight_plan_router  # noqa: E402
 from backend.app.api.telemetry_relay_routes import router as telemetry_relay_router  # noqa: E402
 
-ENABLE_LEGACY_TACTICAL_ROUTES = (
-    os.getenv("ENABLE_LEGACY_TACTICAL_ROUTES", "false").strip().lower() in ("1", "true", "yes")
-)
-
 app = FastAPI(
     title="Da Nang UTM Monitoring Integration Backend (Khối 4)",
     description=(
@@ -96,11 +91,6 @@ app.add_middleware(
 app.include_router(flight_plan_router)
 app.include_router(telemetry_relay_router)
 
-if ENABLE_LEGACY_TACTICAL_ROUTES:
-    from backend.app.api.tactical_routes import router as legacy_tactical_router  # noqa: E402
-
-    app.include_router(legacy_tactical_router, deprecated=True)
-
 
 @app.get("/")
 def read_root():
@@ -109,7 +99,8 @@ def read_root():
         "role": "Flight Plan Handoff & Telemetry Relay (Port 8000)",
         "docs_url": "/docs",
         "tactical_engine_url": os.getenv("VITE_TACTICAL_API_URL", "http://127.0.0.1:8002/api/tactical"),
-        "legacy_tactical_routes_enabled": ENABLE_LEGACY_TACTICAL_ROUTES,
+        "tactical_monitor_url": os.getenv("VITE_TACTICAL_MONITOR_URL", "http://127.0.0.1:8002/monitor"),
+        "legacy_tactical_routes_enabled": False,
         "monitoring_token_configured": len(os.getenv("UTM_MONITORING_TOKEN", "").strip()) >= 16,
     }
 

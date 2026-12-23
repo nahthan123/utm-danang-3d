@@ -22,6 +22,7 @@ import {
   Radio,
   ChevronUp,
   ChevronDown,
+  ExternalLink,
 } from 'lucide-react';
 
 const SOLVER_OPTIONS: Array<{ id: TacticalSolverName; label: string; title: string }> = [
@@ -67,6 +68,14 @@ function formatPortLabel(apiUrl: string): string {
   }
 }
 
+function getMonitorUrl(apiUrl: string): string {
+  try {
+    return `${new URL(apiUrl).origin}/monitor`;
+  } catch {
+    return 'http://127.0.0.1:8002/monitor';
+  }
+}
+
 export const TacticalConflictPanel: React.FC = () => {
   const {
     sessions,
@@ -101,6 +110,7 @@ export const TacticalConflictPanel: React.FC = () => {
   const sessionList = Object.values(sessions);
   const activeSession = selectedSessionId ? sessions[selectedSessionId] : sessionList[0] || null;
   const hostPort = formatPortLabel(tacticalApiUrl);
+  const monitorUrl = getMonitorUrl(tacticalApiUrl);
 
   const handleApprove = async (sessionId: string, optionId: string) => {
     await approveResolution(sessionId, optionId);
@@ -141,6 +151,15 @@ export const TacticalConflictPanel: React.FC = () => {
           </span>
           <ChevronDown className="w-4 h-4 text-slate-300 shrink-0" />
         </button>
+        <a
+          href={monitorUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="p-1 text-cyan-400 hover:text-cyan-200 rounded hover:bg-slate-800"
+          title="Mở trang Khối 5 toàn màn hình (:8002/monitor)"
+        >
+          <ExternalLink className="w-3.5 h-3.5" />
+        </a>
         <button
           type="button"
           onClick={() => setTacticalPanelOpen(false)}
@@ -186,6 +205,15 @@ export const TacticalConflictPanel: React.FC = () => {
         </button>
 
         <div className="flex items-center gap-1 shrink-0">
+          <a
+            href={monitorUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="p-1 text-cyan-400 hover:text-cyan-200 rounded hover:bg-slate-800"
+            title="Mở trang Khối 5 toàn màn hình (:8002/monitor)"
+          >
+            <ExternalLink className="w-4 h-4" />
+          </a>
           <button
             type="button"
             onClick={() => setCollapsed(true)}
