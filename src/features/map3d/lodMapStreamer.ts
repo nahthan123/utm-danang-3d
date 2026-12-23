@@ -25,6 +25,18 @@ export interface LodMapManifest {
     altitude_m: number;
   };
   groundOffsetY: number;
+  boundsLocal?: {
+    minX: number;
+    maxX: number;
+    minZ: number;
+    maxZ: number;
+  };
+  boundsWgs84?: {
+    latMin: number;
+    latMax: number;
+    lonMin: number;
+    lonMax: number;
+  };
   overviewFile: string;
   overviewSizeBytes: number;
   overviewTriangles: number;
@@ -50,6 +62,104 @@ interface RuntimeCell {
   lastUsedMs: number;
 }
 
+function attachArchitecturalFacadeShader(
+  std: THREE.MeshStandardMaterial,
+  theme: MapVisualTheme
+): void {
+  const themeVal = theme === 'DAYLIGHT' ? 1.0 : 0.0;
+  if (std.userData.facadeUniforms) {
+    (std.userData.facadeUniforms as { uFacadeTheme: { value: number } }).uFacadeTheme.value =
+      themeVal;
+    return;
+  }
+
+  const facadeUniforms = { uFacadeTheme: { value: themeVal } };
+  std.userData.facadeUniforms = facadeUniforms;
+  std.customProgramCacheKey = () => 'danang_architectural_facade_v1';
+
+  std.onBeforeCompile = (shader) => {
+    shader.uniforms.uFacadeTheme = facadeUniforms.uFacadeTheme;
+
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+varying vec3 vFacadeWorldPos;
+varying vec3 vFacadeWorldNormal;`
+      )
+      .replace(
+        '#include <project_vertex>',
+        `#include <project_vertex>
+vec4 facadeWp = modelMatrix * vec4(transformed, 1.0);
+vFacadeWorldPos = facadeWp.xyz;
+vFacadeWorldNormal = normalize(mat3(modelMatrix) * objectNormal);`
+      );
+
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+uniform float uFacadeTheme;
+varying vec3 vFacadeWorldPos;
+varying vec3 vFacadeWorldNormal;`
+      )
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+{
+  vec3 wn = normalize(vFacadeWorldNormal);
+  float isWall = 1.0 - smoothstep(0.35, 0.65, abs(wn.y));
+  if (isWall > 0.01) {
+    float wallU = abs(wn.x) > abs(wn.z) ? vFacadeWorldPos.z : vFacadeWorldPos.x;
+    float wallV = vFacadeWorldPos.y;
+
+    float bayW = 2.3;
+    float floorH = 3.3;
+    vec2 grid = vec2(wallU / bayW, wallV / floorH);
+    vec2 cellId = floor(grid);
+    vec2 f = fract(grid);
+
+    // Anti-alias smoothly with distance so far buildings never shimmer or moire
+    float aa = clamp(1.0 - max(fwidth(grid.x), fwidth(grid.y)) * 1.4, 0.0, 1.0);
+
+    // Subtle pseudo-random hash per bay/floor for natural architectural variation
+    float h = fract(sin(dot(cellId, vec2(127.1, 311.7))) * 43758.5453);
+
+    // Window pane mask inside each 2.3m x 3.3m bay (skipping lower 2.6m base plinth)
+    float winX = smoothstep(0.16, 0.24, f.x) * (1.0 - smoothstep(0.76, 0.84, f.x));
+    float winY = smoothstep(0.24, 0.32, f.y) * (1.0 - smoothstep(0.78, 0.86, f.y));
+    float aboveBase = smoothstep(2.6, 3.6, wallV);
+    float winMask = winX * winY * aboveBase * aa * isWall;
+
+    // Subtle floor slab ledge darkening every 3.3m
+    float ledgeLine = (1.0 - smoothstep(0.0, 0.09, f.y)) * aboveBase * aa * isWall;
+
+    // Gentle vertical ambient occlusion near street level
+    float ao = mix(0.84, 1.0, smoothstep(0.0, 14.0, wallV));
+
+    if (uFacadeTheme > 0.5) {
+      // Bright MapSpace-inspired ivory/cream pastel wall tone
+      vec3 pastelWall = mix(diffuseColor.rgb, vec3(0.91, 0.92, 0.90), 0.50);
+      pastelWall *= mix(1.0, 0.90, ledgeLine) * ao;
+
+      // Soft blue-slate architectural glass with sky reflection gradient & subtle variation
+      vec3 glassCol = vec3(0.34, 0.50, 0.62) * mix(0.86, 1.16, f.y) * mix(0.88, 1.10, h);
+      diffuseColor.rgb = mix(diffuseColor.rgb, mix(pastelWall, glassCol, winMask * 0.82), isWall);
+    } else {
+      // Sleek dark tactical facade with ~25% softly lit night office windows
+      vec3 darkWall = diffuseColor.rgb * mix(1.0, 0.82, ledgeLine) * ao;
+      float isLit = step(0.75, h);
+      vec3 litTint = mix(vec3(0.95, 0.76, 0.42), vec3(0.45, 0.78, 0.96), step(0.88, h));
+      vec3 darkGlass = mix(vec3(0.08, 0.13, 0.20), litTint, isLit * 0.68);
+      diffuseColor.rgb = mix(diffuseColor.rgb, mix(darkWall, darkGlass, winMask * 0.85), isWall);
+    }
+  }
+}`
+      );
+  };
+  std.needsUpdate = true;
+}
+
 function applyMaterialTheme(mat: THREE.Material, theme: MapVisualTheme, maxAnisotropy: number): void {
   const std = mat as THREE.MeshStandardMaterial;
   if (!std || !std.isMeshStandardMaterial) return;
@@ -59,8 +169,15 @@ function applyMaterialTheme(mat: THREE.Material, theme: MapVisualTheme, maxAniso
   }
 
   const name = std.name || '';
-  const isAerial = name.startsWith('aerial_') || Boolean(std.map);
+  const nameLower = name.toLowerCase();
+  const isFeatured = nameLower.includes('palettematerial');
+  const isAerial =
+    isFeatured ||
+    nameLower.startsWith('aerial_') ||
+    nameLower.includes('projected aerial image') ||
+    Boolean(std.map);
   const isCauRong = name === 'landmark_cau_rong';
+  const isBuildingWall = !isAerial && !isFeatured && !isCauRong && !nameLower.startsWith('roof');
 
   if (std.map) {
     std.map.colorSpace = THREE.SRGBColorSpace;
@@ -69,7 +186,13 @@ function applyMaterialTheme(mat: THREE.Material, theme: MapVisualTheme, maxAniso
   }
 
   if (theme === 'DARK_TACTICAL') {
-    if (isAerial) {
+    if (isFeatured) {
+      std.color.set('#cbd5e1');
+      std.emissive.set('#0f172a');
+      std.emissiveIntensity = 0.12;
+      std.roughness = 0.8;
+      std.metalness = 0.08;
+    } else if (isAerial) {
       std.color.set('#849bb8');
       std.roughness = 0.92;
       std.metalness = 0.04;
@@ -95,10 +218,16 @@ function applyMaterialTheme(mat: THREE.Material, theme: MapVisualTheme, maxAniso
       std.metalness = 0.16;
     }
   } else {
-    if (isAerial) {
+    if (isFeatured) {
       std.color.set('#ffffff');
-      std.roughness = 0.9;
-      std.metalness = 0.02;
+      std.emissive.setHex(0x000000);
+      std.emissiveIntensity = 0;
+      std.roughness = 0.78;
+      std.metalness = 0.04;
+    } else if (isAerial) {
+      std.color.set('#ffffff');
+      std.roughness = 0.92;
+      std.metalness = 0.0;
     } else if (isCauRong) {
       std.color.set('#eab308');
       std.emissive.setHex(0x000000);
@@ -109,11 +238,14 @@ function applyMaterialTheme(mat: THREE.Material, theme: MapVisualTheme, maxAniso
       std.color.copy(std.userData.origColor as THREE.Color);
       std.emissive.setHex(0x000000);
       std.emissiveIntensity = 0;
-      std.roughness = 0.82;
-      std.metalness = 0.05;
+      std.roughness = 0.78;
+      std.metalness = 0.04;
     }
   }
-  std.needsUpdate = true;
+
+  if (isBuildingWall) {
+    attachArchitecturalFacadeShader(std, theme);
+  }
 }
 
 export class DaNangLodMapStreamer {
@@ -132,19 +264,26 @@ export class DaNangLodMapStreamer {
   private activeLoads = 0;
   private lastStatsSignature = '';
 
-  // Camera-aware LOD thresholds for 36 tiles (745m x 745m each, 20 km² total)
-  private readonly maxOverviewCamY = 950;
-  private readonly camNearRadius = 1100;
-  private readonly focusNearRadius = 760;
-  private readonly maxActiveHighCells = 6;
-  private readonly maxConcurrentLoads = 2;
-  private readonly maxCachedHighCells = 12;
+  // Camera-aware far/near LOD thresholds across the unified ~40 km² HD Da Nang map (~78 cells)
+  private readonly maxOverviewCamY = 1450;
+  private readonly maxOverviewFocusDist = 2300;
+  private readonly camNearRadius = 1750;
+  private readonly focusNearRadius = 1250;
+  private readonly hysteresisMargin = 220;
+  private readonly forwardPriorityBonus = 360;
+  private readonly maxActiveHighCells = 14;
+  private readonly maxConcurrentLoads = 4;
+  private readonly maxCachedHighCells = 24;
 
-  private readonly gridSize = 64;
-  private readonly gridMin = -2236;
-  private readonly gridSpan = 4472;
+  private readonly gridSize = 96;
+  private gridMinX = -2600;
+  private gridSpanX = 5200;
+  private gridMinZ = -4800;
+  private gridSpanZ = 9600;
   private terrainHeightGrid: Float32Array | null = null;
   private mapAnchorXZ: { x: number; z: number } | null = null;
+  private readonly camForward = new THREE.Vector3();
+  private readonly toCellDir = new THREE.Vector3();
 
   constructor(options: {
     baseUrl?: string;
@@ -153,7 +292,7 @@ export class DaNangLodMapStreamer {
     onStatsChange?: (stats: LodMapStats) => void;
   }) {
     this.baseUrl = options.baseUrl ?? '/models/danang_map';
-    this.maxAnisotropy = Math.min(8, options.maxAnisotropy ?? 4);
+    this.maxAnisotropy = Math.min(16, options.maxAnisotropy ?? 8);
     this.theme = options.initialTheme ?? 'DARK_TACTICAL';
     this.onStatsChange = options.onStatsChange;
 
@@ -179,6 +318,23 @@ export class DaNangLodMapStreamer {
       );
       this.rootGroup.position.set(anchor.x, 0, anchor.z);
       this.mapAnchorXZ = { x: anchor.x, z: anchor.z };
+
+      // Dynamic elevation grid bounds covering full unified ~40 km² footprint
+      if (manifest.boundsLocal) {
+        this.gridMinX = manifest.boundsLocal.minX;
+        this.gridSpanX = Math.max(100, manifest.boundsLocal.maxX - manifest.boundsLocal.minX);
+        this.gridMinZ = manifest.boundsLocal.minZ;
+        this.gridSpanZ = Math.max(100, manifest.boundsLocal.maxZ - manifest.boundsLocal.minZ);
+      } else if (manifest.cells.length > 0) {
+        const minX = Math.min(...manifest.cells.map((c) => c.boundsMin[0]));
+        const maxX = Math.max(...manifest.cells.map((c) => c.boundsMax[0]));
+        const minZ = Math.min(...manifest.cells.map((c) => c.boundsMin[2]));
+        const maxZ = Math.max(...manifest.cells.map((c) => c.boundsMax[2]));
+        this.gridMinX = minX;
+        this.gridSpanX = Math.max(100, maxX - minX);
+        this.gridMinZ = minZ;
+        this.gridSpanZ = Math.max(100, maxZ - minZ);
+      }
 
       this.cells = manifest.cells.map((c) => {
         const localCenter = new THREE.Vector3(c.centerLocal[0], c.centerLocal[1], c.centerLocal[2]);
@@ -237,8 +393,8 @@ export class DaNangLodMapStreamer {
         const vx = pos.getX(i);
         const vy = pos.getY(i);
         const vz = pos.getZ(i);
-        const ix = Math.floor(((vx - this.gridMin) / this.gridSpan) * n);
-        const iz = Math.floor(((vz - this.gridMin) / this.gridSpan) * n);
+        const ix = Math.floor(((vx - this.gridMinX) / this.gridSpanX) * n);
+        const iz = Math.floor(((vz - this.gridMinZ) / this.gridSpanZ) * n);
         if (ix >= 0 && ix < n && iz >= 0 && iz < n) {
           const idx = iz * n + ix;
           if (vy < grid[idx]) {
@@ -259,13 +415,17 @@ export class DaNangLodMapStreamer {
     if (!this.terrainHeightGrid || !this.mapAnchorXZ) return 0;
     const lx = worldX - this.mapAnchorXZ.x;
     const lz = worldZ - this.mapAnchorXZ.z;
-    const maxCoord = this.gridMin + this.gridSpan;
-    if (lx < this.gridMin || lx > maxCoord || lz < this.gridMin || lz > maxCoord) {
+    if (
+      lx < this.gridMinX ||
+      lx > this.gridMinX + this.gridSpanX ||
+      lz < this.gridMinZ ||
+      lz > this.gridMinZ + this.gridSpanZ
+    ) {
       return 0;
     }
     const n = this.gridSize;
-    const ix = Math.max(0, Math.min(n - 1, Math.floor(((lx - this.gridMin) / this.gridSpan) * n)));
-    const iz = Math.max(0, Math.min(n - 1, Math.floor(((lz - this.gridMin) / this.gridSpan) * n)));
+    const ix = Math.max(0, Math.min(n - 1, Math.floor(((lx - this.gridMinX) / this.gridSpanX) * n)));
+    const iz = Math.max(0, Math.min(n - 1, Math.floor(((lz - this.gridMinZ) / this.gridSpanZ) * n)));
     return this.terrainHeightGrid[iz * n + ix];
   }
 
@@ -289,23 +449,31 @@ export class DaNangLodMapStreamer {
     this.lastUpdateMs = nowMs;
 
     const focusDist = camera.position.distanceTo(focusTarget);
-    const isHighAltitudeOverview = camera.position.y > this.maxOverviewCamY && focusDist > 1500;
+    const isHighAltitudeOverview =
+      camera.position.y > this.maxOverviewCamY && focusDist > this.maxOverviewFocusDist;
 
-    // Score all eligible cells by closest distance to camera or focusTarget
+    camera.getWorldDirection(this.camForward);
+
+    // Score all eligible cells with hysteresis + forward-direction priority
     const eligibleIds = new Set<string>();
     if (!isHighAltitudeOverview) {
-      const scored: Array<{ cell: RuntimeCell; dist: number }> = [];
+      const scored: Array<{ cell: RuntimeCell; dist: number; prioDist: number }> = [];
       for (const cell of this.cells) {
         const distCam = camera.position.distanceTo(cell.worldCenter);
         const distFocus = focusTarget.distanceTo(cell.worldCenter);
+        const margin = cell.wantHigh ? this.hysteresisMargin : 0;
         const isEligible =
-          distCam <= this.camNearRadius ||
-          (focusDist <= 1400 && distFocus <= this.focusNearRadius);
+          distCam <= this.camNearRadius + margin ||
+          (focusDist <= 1850 && distFocus <= this.focusNearRadius + margin);
         if (isEligible) {
-          scored.push({ cell, dist: Math.min(distCam, distFocus) });
+          this.toCellDir.copy(cell.worldCenter).sub(camera.position).normalize();
+          const inFrontBonus =
+            this.toCellDir.dot(this.camForward) > 0.35 ? this.forwardPriorityBonus : 0;
+          const baseDist = Math.min(distCam, distFocus);
+          scored.push({ cell, dist: baseDist, prioDist: baseDist - inFrontBonus });
         }
       }
-      scored.sort((a, b) => a.dist - b.dist);
+      scored.sort((a, b) => a.prioDist - b.prioDist);
       for (let i = 0; i < Math.min(this.maxActiveHighCells, scored.length); i++) {
         eligibleIds.add(scored[i].cell.manifest.id);
       }
@@ -430,7 +598,19 @@ export class DaNangLodMapStreamer {
     sceneRoot.traverse((obj) => {
       const mesh = obj as THREE.Mesh;
       if (!mesh.isMesh) return;
-      mesh.castShadow = false;
+      if (mesh.geometry && !mesh.geometry.boundingBox) {
+        mesh.geometry.computeBoundingBox();
+      }
+      const maxY = mesh.geometry?.boundingBox?.max.y ?? 0;
+      const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      const isFlatGround = mats.every((m) => {
+        const mn = (m?.name || '').toLowerCase();
+        return (
+          mn.startsWith('aerial_ov_') ||
+          ((mn.startsWith('aerial_') || mn.includes('projected aerial image')) && maxY <= 12)
+        );
+      });
+      mesh.castShadow = !isFlatGround && maxY > 4;
       mesh.receiveShadow = true;
       if (Array.isArray(mesh.material)) {
         mesh.material.forEach((m) => applyMaterialTheme(m, this.theme, this.maxAnisotropy));
@@ -452,7 +632,7 @@ export class DaNangLodMapStreamer {
       if (activeHighCells > 0) {
         modeLabel = `Cận cảnh HD (${activeHighCells}/${totalCells} ô)`;
       } else {
-        modeLabel = 'Toàn cảnh nhẹ (LOD)';
+        modeLabel = 'Toàn cảnh nhẹ (40 km² LOD)';
       }
     }
 

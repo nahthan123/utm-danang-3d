@@ -3,16 +3,46 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { useMonitoringStore } from '../../stores/useMonitoringStore';
 import { useTacticalStore } from '../../stores/useTacticalStore';
-import { ChevronDown, ChevronUp, Compass, Crosshair, Eye, Layers, Moon, Sun } from 'lucide-react';
+import {
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Compass,
+  Copy,
+  Crosshair,
+  Eye,
+  Layers,
+  MapPin,
+  Moon,
+  Navigation,
+  Search,
+  Sun,
+  X,
+} from 'lucide-react';
 import {
   ArticulatedUavHandle,
   buildArticulatedUav,
   buildDaNangCityEnvironment,
+  createAddressPillSprite,
   createOrUpdateLabelSprite,
+  threeToWgs84,
   wgs84ToThree,
 } from './threeBuilders';
 import { DaNangLodMapStreamer, LodMapStats, MapVisualTheme } from './lodMapStreamer';
 import { clampCameraAndTarget } from './cameraConstraints';
+import {
+  CATEGORY_META,
+  DaNangAddressDataset,
+  DaNangPlaceEntry,
+  ResolvedAddressResult,
+  isWithinDaNang20km2,
+  loadDaNangAddressDataset,
+  reverseGeocodeLocal,
+  reverseGeocodeOnline,
+  searchDaNangPlaces,
+  searchDaNangPlacesOnline,
+} from '../../services/map/daNangAddressService';
+import { haversineDistanceMeters } from '../../utils/coordinates';
 import { UAVType } from '../../types/telemetry';
 import { ObservedUAVState } from '../../types/monitoring';
 import { predictForwardPath } from '../../services/prediction/TrajectoryPredictor';
@@ -108,6 +138,22 @@ export const City3DViewer: React.FC = () => {
   const [uavScaleMode, setUavScaleMode] = useState<'ADAPTIVE_REAL' | 'HERO'>('ADAPTIVE_REAL');
   const [mapTheme, setMapTheme] = useState<MapVisualTheme>('DAYLIGHT');
   const [lodStats, setLodStats] = useState<LodMapStats | null>(null);
+  const [showAddressLabels, setShowAddressLabels] = useState(true);
+  const [addressDataset, setAddressDataset] = useState<DaNangAddressDataset | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchResults, setSearchResults] = useState<DaNangPlaceEntry[]>([]);
+  const [onlineSearching, setOnlineSearching] = useState(false);
+  const [pickedAddress, setPickedAddress] = useState<
+    (ResolvedAddressResult & { elevationM: number }) | null
+  >(null);
+  const [routePointA, setRoutePointA] = useState<
+    (ResolvedAddressResult & { elevationM: number }) | null
+  >(null);
+  const [routePointB, setRoutePointB] = useState<
+    (ResolvedAddressResult & { elevationM: number }) | null
+  >(null);
+  const [copiedTag, setCopiedTag] = useState<'single' | 'route' | null>(null);
 
   const {
     mode,
@@ -141,13 +187,19 @@ export const City3DViewer: React.FC = () => {
   const selectedIdRef = useRef(selectedUavId);
   const uavStatesRef = useRef(uavStates);
   const mapThemeRef = useRef<MapVisualTheme>(mapTheme);
+  const showAddressLabelsRef = useRef(showAddressLabels);
+  const addressDatasetRef = useRef<DaNangAddressDataset | null>(null);
+  const pickRequestIdRef = useRef(0);
+  const searchContainerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     followRef.current = followSelected;
     uavScaleModeRef.current = uavScaleMode;
     selectedIdRef.current = selectedUavId;
     uavStatesRef.current = uavStates;
-  }, [followSelected, uavScaleMode, selectedUavId, uavStates]);
+    showAddressLabelsRef.current = showAddressLabels;
+    addressDatasetRef.current = addressDataset;
+  }, [followSelected, uavScaleMode, selectedUavId, uavStates, showAddressLabels, addressDataset]);
 
   const sceneRef = useRef<THREE.Scene | null>(null);
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
@@ -162,6 +214,11 @@ export const City3DViewer: React.FC = () => {
   const plannedGhostsGroupRef = useRef<THREE.Group | null>(null);
   const tacticalGroupRef = useRef<THREE.Group | null>(null);
   const uavLayerGroupRef = useRef<THREE.Group | null>(null);
+  const addressLabelsGroupRef = useRef<THREE.Group | null>(null);
+  const pickedPinGroupRef = useRef<THREE.Group | null>(null);
+  const addressSpritesRef = useRef<
+    Array<{ sprite: THREE.Sprite; entry: DaNangPlaceEntry; worldPos: THREE.Vector3 }>
+  >([]);
   const uavMapRef = useRef<Map<string, UavRuntimeEntry>>(new Map());
 
   const flyCameraPreset = (pos: THREE.Vector3, target: THREE.Vector3) => {
@@ -194,14 +251,14 @@ export const City3DViewer: React.FC = () => {
       sun.intensity = 1.65;
       renderer.toneMappingExposure = 1.15;
     } else {
-      scene.background = new THREE.Color('#c8e4f8');
-      scene.fog = new THREE.FogExp2('#c8e4f8', 0.000085);
+      scene.background = new THREE.Color('#b8daf5');
+      scene.fog = new THREE.FogExp2('#c8e4f8', 0.000028);
       hemi.color.set('#f8fafc');
       hemi.groundColor.set('#64748b');
-      hemi.intensity = 1.15;
+      hemi.intensity = 0.85;
       sun.color.set('#fffbeb');
-      sun.intensity = 1.65;
-      renderer.toneMappingExposure = 0.96;
+      sun.intensity = 1.95;
+      renderer.toneMappingExposure = 1.04;
     }
 
     const cityGroup = cityGroupRef.current;
@@ -279,7 +336,7 @@ export const City3DViewer: React.FC = () => {
     controls.minPolarAngle = 0.08;
     controls.maxPolarAngle = Math.PI / 2 - 0.06;
     controls.minDistance = 12;
-    controls.maxDistance = 6200;
+    controls.maxDistance = 9500;
     controls.target.set(90, 55, -260);
     controls.update();
     controlsRef.current = controls;
@@ -289,19 +346,21 @@ export const City3DViewer: React.FC = () => {
     scene.add(hemi);
     hemiLightRef.current = hemi;
 
-    const sun = new THREE.DirectionalLight('#f8fafc', 1.65);
-    sun.position.set(1100, 1750, 750);
+    const sun = new THREE.DirectionalLight('#fffbeb', 1.95);
+    sun.position.set(750, 1250, 520);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
     sun.shadow.camera.near = 100;
-    sun.shadow.camera.far = 6500;
-    const d = 2600;
+    sun.shadow.camera.far = 4200;
+    const d = 1100;
     sun.shadow.camera.left = -d;
     sun.shadow.camera.right = d;
     sun.shadow.camera.top = d;
     sun.shadow.camera.bottom = -d;
-    sun.shadow.bias = -0.0005;
+    sun.shadow.bias = -0.0004;
+    sun.shadow.normalBias = 0.6;
     scene.add(sun);
+    scene.add(sun.target);
     sunLightRef.current = sun;
 
     const rimLight = new THREE.DirectionalLight('#38bdf8', 0.5);
@@ -328,12 +387,24 @@ export const City3DViewer: React.FC = () => {
     const plannedGhostsGroup = new THREE.Group();
     const tacticalGroup = new THREE.Group();
     const uavLayerGroup = new THREE.Group();
-    scene.add(zonesGroup, plansGroup, plannedGhostsGroup, tacticalGroup, uavLayerGroup);
+    const addressLabelsGroup = new THREE.Group();
+    const pickedPinGroup = new THREE.Group();
+    scene.add(
+      zonesGroup,
+      plansGroup,
+      plannedGhostsGroup,
+      tacticalGroup,
+      uavLayerGroup,
+      addressLabelsGroup,
+      pickedPinGroup
+    );
     zonesGroupRef.current = zonesGroup;
     plansGroupRef.current = plansGroup;
     plannedGhostsGroupRef.current = plannedGhostsGroup;
     tacticalGroupRef.current = tacticalGroup;
     uavLayerGroupRef.current = uavLayerGroup;
+    addressLabelsGroupRef.current = addressLabelsGroup;
+    pickedPinGroupRef.current = pickedPinGroup;
 
     // ResizeObserver handles sidebar open/close cleanly
     const resizeObserver = new ResizeObserver((entries) => {
@@ -359,6 +430,7 @@ export const City3DViewer: React.FC = () => {
       }
     };
     const onPointerUp = (ev: PointerEvent) => {
+      if (ev.button !== 0) return;
       const moved = Math.hypot(ev.clientX - pointerDownPos.x, ev.clientY - pointerDownPos.y);
       if (moved > 5) return;
 
@@ -376,6 +448,46 @@ export const City3DViewer: React.FC = () => {
           return;
         }
       }
+
+      // Click anywhere on the 20 km² real 3D map to resolve real-world OSM address
+      let hitPoint: THREE.Vector3 | null = null;
+      const mapHits = raycaster.intersectObjects(lodStreamer.rootGroup.children, true);
+      if (mapHits.length > 0) {
+        hitPoint = mapHits[0].point.clone();
+      } else {
+        const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+        const fallbackPt = new THREE.Vector3();
+        if (raycaster.ray.intersectPlane(groundPlane, fallbackPt)) {
+          hitPoint = fallbackPt;
+        }
+      }
+      if (!hitPoint) return;
+
+      const wgs = threeToWgs84(hitPoint.x, hitPoint.y, hitPoint.z);
+      if (!isWithinDaNang20km2(wgs.latitude, wgs.longitude)) return;
+
+      const groundY = lodStreamer.getGroundElevationAt(hitPoint.x, hitPoint.z);
+      const elevM = Math.max(0, Math.round(Math.max(hitPoint.y, groundY)));
+      const reqId = ++pickRequestIdRef.current;
+
+      const ds = addressDatasetRef.current;
+      const localRes: ResolvedAddressResult = ds
+        ? reverseGeocodeLocal(ds, wgs.latitude, wgs.longitude)
+        : {
+            title: 'Khu vực 20 km² Đà Nẵng',
+            subtitle: 'Đang tải danh mục địa chỉ thực...',
+            lat: wgs.latitude,
+            lon: wgs.longitude,
+            source: 'OSM_LOCAL',
+          };
+
+      setPickedAddress({ ...localRes, elevationM: elevM });
+      setSearchOpen(false);
+
+      void reverseGeocodeOnline(wgs.latitude, wgs.longitude).then((liveRes) => {
+        if (!liveRes || pickRequestIdRef.current !== reqId) return;
+        setPickedAddress({ ...liveRes, elevationM: elevM });
+      });
     };
     renderer.domElement.addEventListener('pointerdown', onPointerDown);
     renderer.domElement.addEventListener('pointerup', onPointerUp);
@@ -383,6 +495,7 @@ export const City3DViewer: React.FC = () => {
     // Smooth 60fps Animation Loop
     let rafId = 0;
     let lastTime = performance.now();
+    let lastLabelUpdateMs = 0;
     const prevFollowPos = new THREE.Vector3();
     let hasPrevFollow = false;
 
@@ -457,7 +570,88 @@ export const City3DViewer: React.FC = () => {
       clampCameraAndTarget(camera.position, controls.target, (x, z) =>
         lodStreamer.getGroundElevationAt(x, z)
       );
+      // Track directional sun shadow frustum around focused urban area for crisp real-time building shadows
+      sun.target.position.copy(controls.target);
+      sun.position.set(controls.target.x + 750, 1250, controls.target.z + 520);
       lodStreamer.update(camera, controls.target, now);
+
+      // LOD-managed real-world address & landmark sprites (throttled ~120ms)
+      if (now - lastLabelUpdateMs > 120) {
+        lastLabelUpdateMs = now;
+        const addrGroup = addressLabelsGroupRef.current;
+        if (addrGroup) {
+          addrGroup.visible = showAddressLabelsRef.current;
+          if (showAddressLabelsRef.current && addressSpritesRef.current.length > 0) {
+            const camDist = camera.position.distanceTo(controls.target);
+            const items = addressSpritesRef.current;
+
+            if (camDist > 2600) {
+              const iconic = items
+                .filter(
+                  (it) =>
+                    it.entry.tier === 1 &&
+                    (it.entry.category === 'bridge' ||
+                      it.entry.category === 'park' ||
+                      it.entry.category === 'hospital' ||
+                      it.entry.category === 'government')
+                )
+                .map((it) => ({
+                  it,
+                  d: it.worldPos.distanceTo(controls.target),
+                }))
+                .sort((a, b) => a.d - b.d)
+                .slice(0, 18);
+              const showSet = new Set(iconic.map((x) => x.it.sprite));
+              for (const it of items) {
+                if (showSet.has(it.sprite)) {
+                  it.sprite.visible = true;
+                  const distCam = camera.position.distanceTo(it.worldPos);
+                  const h = Math.min(38, Math.max(10, distCam * 0.015));
+                  const aspect = (it.sprite.userData?.aspect as number) || 3;
+                  it.sprite.scale.set(h * aspect, h, 1);
+                } else {
+                  it.sprite.visible = false;
+                }
+              }
+            } else if (camDist > 900) {
+              for (const it of items) {
+                const distCam = camera.position.distanceTo(it.worldPos);
+                if (it.entry.tier === 1 && distCam <= 2600) {
+                  it.sprite.visible = true;
+                  const h = Math.min(30, Math.max(8, distCam * 0.016));
+                  const aspect = (it.sprite.userData?.aspect as number) || 3;
+                  it.sprite.scale.set(h * aspect, h, 1);
+                } else {
+                  it.sprite.visible = false;
+                }
+              }
+            } else {
+              const candidates = items
+                .filter((it) => it.worldPos.distanceTo(controls.target) <= 850)
+                .map((it) => ({
+                  it,
+                  score: it.worldPos.distanceTo(controls.target) + (it.entry.tier === 1 ? -260 : 0),
+                }))
+                .sort((a, b) => a.score - b.score)
+                .slice(0, 28);
+              const showSet = new Set(candidates.map((x) => x.it.sprite));
+              for (const it of items) {
+                if (showSet.has(it.sprite)) {
+                  it.sprite.visible = true;
+                  const distCam = camera.position.distanceTo(it.worldPos);
+                  const compact = Boolean(it.sprite.userData?.compact);
+                  const h = Math.min(compact ? 18 : 24, Math.max(5.5, distCam * (compact ? 0.018 : 0.022)));
+                  const aspect = (it.sprite.userData?.aspect as number) || 3;
+                  it.sprite.scale.set(h * aspect, h, 1);
+                } else {
+                  it.sprite.visible = false;
+                }
+              }
+            }
+          }
+        }
+      }
+
       renderer.render(scene, camera);
     };
 
@@ -481,11 +675,18 @@ export const City3DViewer: React.FC = () => {
         }
         const mat = (obj as THREE.Mesh).material;
         if (Array.isArray(mat)) {
-          mat.forEach((m) => m.dispose());
+          mat.forEach((m) => {
+            (m as THREE.SpriteMaterial).map?.dispose();
+            m.dispose();
+          });
         } else if (mat) {
+          (mat as THREE.SpriteMaterial).map?.dispose();
           mat.dispose();
         }
       });
+      addressSpritesRef.current = [];
+      addressLabelsGroupRef.current = null;
+      pickedPinGroupRef.current = null;
 
       renderer.dispose();
       if (renderer.domElement.parentNode === container) {
@@ -1012,12 +1213,373 @@ export const City3DViewer: React.FC = () => {
     }
   }, [conflicts, previewedOption, uavStates]);
 
+  // 8. Load Real OSM 40 km² Address Dataset & Build LOD-Managed 3D Pill Sprites
+  useEffect(() => {
+    let active = true;
+    void loadDaNangAddressDataset()
+      .then((dataset) => {
+        if (!active) return;
+        setAddressDataset(dataset);
+        setSearchResults(searchDaNangPlaces(dataset, '', 10));
+      })
+      .catch((err) => {
+        console.warn('[City3DViewer] Could not load real OSM addresses.json:', err);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    const group = addressLabelsGroupRef.current;
+    if (!group || !addressDataset) return;
+
+    clearThreeGroup(group);
+    addressSpritesRef.current = [];
+
+    const tier1 = addressDataset.places.filter((p) => p.tier === 1);
+    const tier2All = addressDataset.places.filter((p) => p.tier === 2);
+
+    // Spatially thin tier-2 entries so total 3D sprites stay lean (<= 160 total)
+    const maxTotal = 160;
+    const pickedTier2: DaNangPlaceEntry[] = [];
+    const keptCoords: Array<{ lat: number; lon: number }> = tier1.map((p) => ({
+      lat: p.lat,
+      lon: p.lon,
+    }));
+    const tier2Priority = [...tier2All].sort((a, b) => {
+      const aScore = a.category === 'street' ? 1 : a.category === 'park' || a.category === 'hospital' ? 0 : 2;
+      const bScore = b.category === 'street' ? 1 : b.category === 'park' || b.category === 'hospital' ? 0 : 2;
+      return aScore - bScore;
+    });
+
+    for (const p of tier2Priority) {
+      if (tier1.length + pickedTier2.length >= maxTotal) break;
+      const tooClose = keptCoords.some(
+        (k) => haversineDistanceMeters(p.lat, p.lon, k.lat, k.lon) < 260
+      );
+      if (tooClose) continue;
+      pickedTier2.push(p);
+      keptCoords.push({ lat: p.lat, lon: p.lon });
+    }
+
+    const getGroundY = (x: number, z: number) =>
+      lodStreamerRef.current?.getGroundElevationAt(x, z) ?? 0;
+
+    const allSprites: Array<{ sprite: THREE.Sprite; entry: DaNangPlaceEntry; worldPos: THREE.Vector3 }> = [];
+    for (const entry of [...tier1, ...pickedTier2]) {
+      const meta = CATEGORY_META[entry.category] ?? CATEGORY_META.landmark;
+      const isCompact = entry.tier !== 1;
+      const sprite = createAddressPillSprite(entry.name, meta.color, isCompact);
+      const wp = wgs84ToThree(entry.lat, entry.lon, 0);
+      const elevOffset = entry.category === 'bridge' ? 38 : entry.tier === 1 ? 48 : 30;
+      wp.y = getGroundY(wp.x, wp.z) + elevOffset;
+      sprite.position.copy(wp);
+      sprite.visible = false;
+      group.add(sprite);
+      allSprites.push({ sprite, entry, worldPos: wp });
+    }
+
+    addressSpritesRef.current = allSprites;
+  }, [addressDataset]);
+
+  // Re-sync 3D label heights once LOD overview elevation grid is ready
+  useEffect(() => {
+    if (!lodStats?.ready || addressSpritesRef.current.length === 0) return;
+    const getGroundY = (x: number, z: number) =>
+      lodStreamerRef.current?.getGroundElevationAt(x, z) ?? 0;
+    for (const item of addressSpritesRef.current) {
+      const elevOffset = item.entry.category === 'bridge' ? 38 : item.entry.tier === 1 ? 48 : 30;
+      item.worldPos.y = getGroundY(item.worldPos.x, item.worldPos.z) + elevOffset;
+      item.sprite.position.copy(item.worldPos);
+    }
+  }, [lodStats?.ready]);
+
+  // 9. Debounced Offline + Online Real Address Search
+  useEffect(() => {
+    if (!addressDataset) return;
+    const localHits = searchDaNangPlaces(addressDataset, searchQuery, 10);
+    setSearchResults(localHits);
+
+    const trimmed = searchQuery.trim();
+    if (trimmed.length < 3 || localHits.length >= 5) {
+      setOnlineSearching(false);
+      return;
+    }
+
+    let cancelled = false;
+    setOnlineSearching(true);
+    const timer = window.setTimeout(() => {
+      void searchDaNangPlacesOnline(trimmed, 6).then((onlineHits) => {
+        if (cancelled) return;
+        setOnlineSearching(false);
+        if (onlineHits.length === 0) return;
+        setSearchResults((prev) => {
+          const seen = new Set(prev.map((x) => `${x.name.toLowerCase()}|${x.lat.toFixed(4)}|${x.lon.toFixed(4)}`));
+          const merged = [...prev];
+          for (const oh of onlineHits) {
+            const key = `${oh.name.toLowerCase()}|${oh.lat.toFixed(4)}|${oh.lon.toFixed(4)}`;
+            if (!seen.has(key)) {
+              seen.add(key);
+              merged.push(oh);
+            }
+          }
+          return merged.slice(0, 12);
+        });
+      });
+    }, 380);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [searchQuery, addressDataset]);
+
+  // Close search dropdown on outside click
+  useEffect(() => {
+    const onDocDown = (ev: MouseEvent) => {
+      if (searchContainerRef.current && !searchContainerRef.current.contains(ev.target as Node)) {
+        setSearchOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onDocDown);
+    return () => document.removeEventListener('mousedown', onDocDown);
+  }, []);
+
+  // 10. Render Picked Address Pin & A -> B Route Preview Pins in 3D
+  useEffect(() => {
+    const group = pickedPinGroupRef.current;
+    if (!group) return;
+    clearThreeGroup(group);
+
+    const getGroundY = (x: number, z: number) =>
+      lodStreamerRef.current?.getGroundElevationAt(x, z) ?? 0;
+
+    const addPin = (
+      lat: number,
+      lon: number,
+      colorHex: string,
+      pinHeight: number,
+      badgeText?: string
+    ) => {
+      const p = wgs84ToThree(lat, lon, 0);
+      const gy = getGroundY(p.x, p.z);
+      const topY = gy + pinHeight;
+
+      const lineGeo = new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(p.x, gy + 0.5, p.z),
+        new THREE.Vector3(p.x, topY, p.z),
+      ]);
+      group.add(new THREE.Line(lineGeo, new THREE.LineBasicMaterial({ color: colorHex })));
+
+      const orb = new THREE.Mesh(
+        new THREE.SphereGeometry(6.5, 14, 14),
+        new THREE.MeshBasicMaterial({ color: colorHex })
+      );
+      orb.position.set(p.x, topY, p.z);
+      group.add(orb);
+
+      const ring = new THREE.Mesh(
+        new THREE.RingGeometry(8, 14, 28),
+        new THREE.MeshBasicMaterial({
+          color: colorHex,
+          side: THREE.DoubleSide,
+          transparent: true,
+          opacity: 0.78,
+        })
+      );
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.set(p.x, gy + 1.2, p.z);
+      group.add(ring);
+
+      if (badgeText) {
+        const badge = createAddressPillSprite(badgeText, colorHex, false);
+        const aspect = (badge.userData?.aspect as number) || 3;
+        badge.position.set(p.x, topY + 22, p.z);
+        badge.scale.set(aspect * 22, 22, 1);
+        group.add(badge);
+      }
+
+      return new THREE.Vector3(p.x, topY, p.z);
+    };
+
+    if (pickedAddress) {
+      addPin(pickedAddress.lat, pickedAddress.lon, '#f43f5e', 56, pickedAddress.title);
+    }
+
+    let posA: THREE.Vector3 | null = null;
+    let posB: THREE.Vector3 | null = null;
+    if (routePointA) {
+      posA = addPin(routePointA.lat, routePointA.lon, '#06b6d4', 72, `A: ${routePointA.title}`);
+    }
+    if (routePointB) {
+      posB = addPin(routePointB.lat, routePointB.lon, '#10b981', 72, `B: ${routePointB.title}`);
+    }
+
+    if (posA && posB) {
+      const mid = posA.clone().lerp(posB, 0.5);
+      const distM = posA.distanceTo(posB);
+      mid.y += Math.min(180, Math.max(40, distM * 0.14));
+      const curve = new THREE.QuadraticBezierCurve3(posA, mid, posB);
+      const pts = curve.getPoints(40);
+      const lineGeo = new THREE.BufferGeometry().setFromPoints(pts);
+      const lineMat = new THREE.LineDashedMaterial({
+        color: '#22d3ee',
+        dashSize: 24,
+        gapSize: 12,
+      });
+      const arc = new THREE.Line(lineGeo, lineMat);
+      arc.computeLineDistances();
+      group.add(arc);
+    }
+  }, [pickedAddress, routePointA, routePointB]);
+
+  const handleSelectPlace = (place: DaNangPlaceEntry) => {
+    const wp = wgs84ToThree(place.lat, place.lon, 0);
+    const groundY = lodStreamerRef.current?.getGroundElevationAt(wp.x, wp.z) ?? 0;
+    const target = new THREE.Vector3(wp.x, groundY + 12, wp.z);
+    const camPos = new THREE.Vector3(wp.x - 160, groundY + 175, wp.z + 200);
+    flyCameraPreset(camPos, target);
+
+    const meta = CATEGORY_META[place.category] ?? CATEGORY_META.landmark;
+    const subParts = [
+      meta.label,
+      place.street && place.street !== place.name ? `Đường ${place.street}` : undefined,
+      place.ward,
+    ].filter((v): v is string => Boolean(v));
+
+    pickRequestIdRef.current++;
+    setPickedAddress({
+      title: place.name,
+      subtitle: subParts.join(' • ') || 'Đà Nẵng',
+      lat: place.lat,
+      lon: place.lon,
+      elevationM: Math.max(0, Math.round(groundY)),
+      source: place.id.startsWith('photon-') ? 'OSM_LIVE' : 'OSM_LOCAL',
+      category: place.category,
+      street: place.street,
+      ward: place.ward,
+      housenumber: place.housenumber,
+    });
+    setSearchQuery(place.name);
+    setSearchOpen(false);
+  };
+
+  const copyText = (text: string, tag: 'single' | 'route') => {
+    try {
+      void navigator.clipboard?.writeText(text);
+    } catch {
+      // ignore clipboard restrictions
+    }
+    setCopiedTag(tag);
+    window.setTimeout(() => setCopiedTag((curr) => (curr === tag ? null : curr)), 1600);
+  };
+
+  const routeDistanceM =
+    routePointA && routePointB
+      ? haversineDistanceMeters(
+          routePointA.lat,
+          routePointA.lon,
+          routePointB.lat,
+          routePointB.lon
+        )
+      : null;
+
   const activeUavs = Object.values(uavStates);
 
   return (
     <div className="relative w-full h-full overflow-hidden select-none bg-[#07101f]">
       {/* WebGL Three.js Canvas Mount */}
       <div ref={containerRef} className="w-full h-full cursor-grab active:cursor-grabbing" />
+
+      {/* Top-Center Floating Real-Address Search Bar (40 km² Da Nang OSM) */}
+      <div
+        ref={searchContainerRef}
+        className="absolute top-14 left-1/2 -translate-x-1/2 z-20 w-80 max-w-[calc(100%-24rem)] font-sans"
+      >
+        <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-950/90 border border-slate-700/80 shadow-xl backdrop-blur-md focus-within:border-cyan-500/80 transition-colors">
+          <Search className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+          <input
+            type="text"
+            value={searchQuery}
+            onFocus={() => setSearchOpen(true)}
+            onChange={(e) => {
+              setSearchQuery(e.target.value);
+              setSearchOpen(true);
+            }}
+            placeholder="Tìm đường, địa điểm 40 km² Đà Nẵng..."
+            className="flex-1 bg-transparent text-[11px] text-slate-100 placeholder:text-slate-400 focus:outline-none min-w-0"
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => {
+                setSearchQuery('');
+                if (addressDataset) setSearchResults(searchDaNangPlaces(addressDataset, '', 10));
+              }}
+              className="p-0.5 text-slate-400 hover:text-white rounded"
+              title="Xóa từ khóa"
+            >
+              <X className="w-3 h-3" />
+            </button>
+          )}
+        </div>
+
+        {searchOpen && (
+          <div className="mt-1.5 rounded-lg bg-slate-950/95 border border-slate-700/80 shadow-2xl backdrop-blur-xl overflow-hidden">
+            <div className="px-2.5 py-1 bg-slate-900/90 border-b border-slate-800 flex items-center justify-between text-[9px] font-mono text-slate-400">
+              <span>
+                {addressDataset
+                  ? `Dữ liệu OSM thực • ${addressDataset.counts.total.toLocaleString()} mục`
+                  : 'Đang tải danh mục địa chỉ...'}
+              </span>
+              {onlineSearching && <span className="text-cyan-400">Đang tìm live...</span>}
+            </div>
+            <div className="max-h-60 overflow-y-auto divide-y divide-slate-800/70">
+              {searchResults.length === 0 ? (
+                <div className="px-3 py-2.5 text-[11px] text-slate-400 text-center">
+                  Không tìm thấy địa điểm trong vùng 40 km² Đà Nẵng.
+                </div>
+              ) : (
+                searchResults.map((place) => {
+                  const meta = CATEGORY_META[place.category] ?? CATEGORY_META.landmark;
+                  return (
+                    <button
+                      key={place.id}
+                      type="button"
+                      onClick={() => handleSelectPlace(place)}
+                      className="w-full px-2.5 py-2 text-left hover:bg-slate-800/80 transition-colors flex items-start gap-2"
+                    >
+                      <span
+                        className="mt-1 w-2 h-2 rounded-full shrink-0"
+                        style={{ backgroundColor: meta.color }}
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-1.5">
+                          <span className="text-[11px] font-semibold text-slate-100 truncate">
+                            {place.name}
+                          </span>
+                          <span
+                            className="text-[9px] px-1.5 py-0.5 rounded font-medium shrink-0"
+                            style={{ color: meta.color, backgroundColor: meta.pillBg }}
+                          >
+                            {meta.label}
+                          </span>
+                        </div>
+                        <div className="text-[10px] text-slate-400 truncate">
+                          {[place.street && place.street !== place.name ? `Đường ${place.street}` : null, place.ward]
+                            .filter(Boolean)
+                            .join(' • ') || `${place.lat.toFixed(5)}, ${place.lon.toFixed(5)}`}
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        )}
+      </div>
 
       {/* Top-Left Compact 3D Airspace HUD (shown only when left flight list is collapsed) */}
       {!leftPanelOpen && (
@@ -1105,11 +1667,25 @@ export const City3DViewer: React.FC = () => {
         </div>
 
         <button
-          onClick={() => flyCameraPreset(new THREE.Vector3(620, 240, 480), new THREE.Vector3(1180, 35, 120))}
+          onClick={() => {
+            const p = wgs84ToThree(16.054, 108.2305, 0);
+            flyCameraPreset(new THREE.Vector3(p.x - 1650, 1250, p.z + 2450), new THREE.Vector3(p.x, 25, p.z));
+          }}
           className="flex items-center justify-center gap-1.5 py-1.5 px-2 text-[11px] font-semibold text-amber-300 bg-amber-950/50 hover:bg-amber-900/60 rounded border border-amber-600/60 transition-all"
         >
           <Layers className="w-3.5 h-3.5" />
-          Khu 3D Thực (20 km² HD)
+          Khu 3D Thực (40 km² HD)
+        </button>
+
+        <button
+          onClick={() => {
+            const p = wgs84ToThree(16.0326, 108.2339, 0);
+            flyCameraPreset(new THREE.Vector3(p.x - 820, 420, p.z + 920), new THREE.Vector3(p.x, 25, p.z));
+          }}
+          className="flex items-center justify-center gap-1.5 py-1.5 px-2 text-[10px] font-semibold text-emerald-300 bg-emerald-950/50 hover:bg-emerald-900/60 rounded border border-emerald-600/60 transition-all"
+        >
+          <Navigation className="w-3 h-3" />
+          Khu Nam (CV Châu Á · Tiên Sơn)
         </button>
 
         <button
@@ -1186,6 +1762,15 @@ export const City3DViewer: React.FC = () => {
             />
             Dự đoán đường đi (- - - -)
           </label>
+          <label className="flex items-center gap-2 text-xs text-slate-300 px-0.5 cursor-pointer hover:text-white">
+            <input
+              type="checkbox"
+              checked={showAddressLabels}
+              onChange={() => setShowAddressLabels((v) => !v)}
+              className="rounded bg-slate-800 border-slate-700 text-emerald-500 focus:ring-0"
+            />
+            Nhãn địa danh &amp; đường thật
+          </label>
         </div>
 
         <button
@@ -1245,9 +1830,133 @@ export const City3DViewer: React.FC = () => {
         © Esri, Vantor • Copernicus DEM • Overture Maps • OSM • Google Open Buildings
       </div>
 
+      {/* Compact Picked Real-Address & A -> B Route Card */}
+      {(pickedAddress || routePointA || routePointB) && (
+        <div className="absolute bottom-14 left-1/2 -translate-x-1/2 z-20 w-[26rem] max-w-[calc(100%-22rem)] bg-slate-950/92 backdrop-blur-xl border border-slate-700/80 rounded-xl shadow-2xl p-2.5 text-[11px] font-sans space-y-2">
+          {pickedAddress && (
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex items-start gap-2 min-w-0">
+                <MapPin className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="font-bold text-white truncate">{pickedAddress.title}</span>
+                    <span
+                      className={`px-1.5 py-0.5 rounded text-[9px] font-mono ${
+                        pickedAddress.source === 'OSM_LIVE'
+                          ? 'bg-emerald-500/20 text-emerald-300'
+                          : 'bg-cyan-500/20 text-cyan-300'
+                      }`}
+                    >
+                      {pickedAddress.source === 'OSM_LIVE' ? 'OSM Live' : 'OSM 40km²'}
+                    </span>
+                  </div>
+                  <div className="text-[10px] text-slate-400 truncate">{pickedAddress.subtitle}</div>
+                  <div className="text-[10px] font-mono text-slate-300 mt-0.5">
+                    {pickedAddress.lat.toFixed(5)}, {pickedAddress.lon.toFixed(5)} • cao ~
+                    {pickedAddress.elevationM}m
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPickedAddress(null)}
+                className="p-0.5 text-slate-400 hover:text-white rounded hover:bg-slate-800 shrink-0"
+                title="Đóng ghim"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
+
+          {pickedAddress && (
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <button
+                type="button"
+                onClick={() =>
+                  copyText(`${pickedAddress.lat.toFixed(6)}, ${pickedAddress.lon.toFixed(6)}`, 'single')
+                }
+                className="inline-flex items-center gap-1 px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-[10px] font-medium"
+              >
+                {copiedTag === 'single' ? (
+                  <>
+                    <Check className="w-3 h-3 text-emerald-400" />
+                    Đã copy
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-3 h-3 text-cyan-400" />
+                    Copy tọa độ
+                  </>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => setRoutePointA(pickedAddress)}
+                className="inline-flex items-center gap-1 px-2 py-1 rounded bg-cyan-950/80 hover:bg-cyan-900 border border-cyan-700/70 text-cyan-200 text-[10px] font-semibold"
+              >
+                Đặt điểm đi (A)
+              </button>
+              <button
+                type="button"
+                onClick={() => setRoutePointB(pickedAddress)}
+                className="inline-flex items-center gap-1 px-2 py-1 rounded bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-700/70 text-emerald-200 text-[10px] font-semibold"
+              >
+                Đặt điểm đến (B)
+              </button>
+            </div>
+          )}
+
+          {(routePointA || routePointB) && (
+            <div className="pt-1.5 border-t border-slate-800 flex items-center justify-between gap-2 text-[10px]">
+              <div className="min-w-0 text-slate-300 truncate">
+                <span className="text-cyan-300 font-bold">A:</span> {routePointA?.title ?? '—'}{' '}
+                <span className="text-slate-500">→</span>{' '}
+                <span className="text-emerald-300 font-bold">B:</span> {routePointB?.title ?? '—'}
+                {routeDistanceM !== null && (
+                  <span className="ml-1.5 font-mono text-amber-300">
+                    (
+                    {routeDistanceM >= 1000
+                      ? `${(routeDistanceM / 1000).toFixed(2)} km`
+                      : `${Math.round(routeDistanceM)} m`}
+                    )
+                  </span>
+                )}
+              </div>
+              <div className="flex items-center gap-1 shrink-0">
+                {routePointA && routePointB && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      copyText(
+                        `A (${routePointA.title}): ${routePointA.lat.toFixed(6)}, ${routePointA.lon.toFixed(6)} | B (${routePointB.title}): ${routePointB.lat.toFixed(6)}, ${routePointB.lon.toFixed(6)}`,
+                        'route'
+                      )
+                    }
+                    className="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-cyan-300 font-medium"
+                  >
+                    {copiedTag === 'route' ? 'Đã copy' : 'Copy A→B'}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRoutePointA(null);
+                    setRoutePointB(null);
+                  }}
+                  className="px-1.5 py-0.5 rounded bg-slate-800/70 hover:bg-slate-700 text-slate-400 hover:text-white"
+                  title="Xóa tuyến A→B"
+                >
+                  Xóa
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Bottom Interaction Hint */}
       <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-10 px-3 py-1 rounded-full bg-slate-950/80 border border-slate-800/90 text-[10px] font-mono text-slate-400 pointer-events-none backdrop-blur-sm">
-        Kéo trái: Xoay 360° • Kéo phải: Dịch chuyển • Cuộn: Zoom • Click UAV để theo dõi
+        Kéo trái: Xoay 360° • Kéo phải: Dịch chuyển • Cuộn: Zoom • Click UAV theo dõi • Click bản đồ xem địa chỉ thật
       </div>
     </div>
   );

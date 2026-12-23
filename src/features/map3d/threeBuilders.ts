@@ -10,7 +10,7 @@ import {
   generateUrbanDistrictBlocks,
 } from '../../data/danang3DEnvironment';
 import { UAVType } from '../../types/telemetry';
-import { DANANG_ENU_ORIGIN, wgs84ToEnu } from '../../utils/coordinates';
+import { DANANG_ENU_ORIGIN, enuToWgs84, wgs84ToEnu } from '../../utils/coordinates';
 
 /**
  * Converts WGS84 coordinates to Three.js world space centered at DANANG_ENU_ORIGIN
@@ -19,6 +19,17 @@ import { DANANG_ENU_ORIGIN, wgs84ToEnu } from '../../utils/coordinates';
 export function wgs84ToThree(lat: number, lon: number, altM: number): THREE.Vector3 {
   const enu = wgs84ToEnu(lat, lon, altM, DANANG_ENU_ORIGIN);
   return new THREE.Vector3(enu.x, enu.z, -enu.y);
+}
+
+/**
+ * Inverse transform: converts Three.js world coordinates back to WGS84 (lat, lon, altM).
+ */
+export function threeToWgs84(
+  x: number,
+  y: number,
+  z: number
+): { latitude: number; longitude: number; altitude_m: number } {
+  return enuToWgs84(x, -z, y, DANANG_ENU_ORIGIN);
 }
 
 /**
@@ -122,15 +133,21 @@ function createDaylightGroundTexture(): THREE.CanvasTexture {
   return tex;
 }
 
-const REAL_MAP_ORIGIN = { latitude: 16.058021, longitude: 108.226705, altitude_m: 0 };
+const REAL_MAP_BOUNDS_WGS84 = {
+  latMin: 16.0125,
+  latMax: 16.0955,
+  lonMin: 108.2063,
+  lonMax: 108.2548,
+};
 
 function getRealMapWorldBounds() {
-  const anchor = wgs84ToThree(REAL_MAP_ORIGIN.latitude, REAL_MAP_ORIGIN.longitude, 0);
+  const sw = wgs84ToThree(REAL_MAP_BOUNDS_WGS84.latMin, REAL_MAP_BOUNDS_WGS84.lonMin, 0);
+  const ne = wgs84ToThree(REAL_MAP_BOUNDS_WGS84.latMax, REAL_MAP_BOUNDS_WGS84.lonMax, 0);
   return {
-    minX: anchor.x - 2236,
-    maxX: anchor.x + 2236,
-    minZ: anchor.z - 2236,
-    maxZ: anchor.z + 2236,
+    minX: Math.min(sw.x, ne.x),
+    maxX: Math.max(sw.x, ne.x),
+    minZ: Math.min(sw.z, ne.z),
+    maxZ: Math.max(sw.z, ne.z),
   };
 }
 
@@ -528,22 +545,8 @@ export function buildDaNangCityEnvironment(): THREE.Group {
     });
   });
 
-  // 6. Mountain blocks (Son Tra & Ngu Hanh Son)
-  DANANG_3D_TERRAIN_BLOCKS.forEach((tb) => {
-    const pos = wgs84ToThree(tb.latitude, tb.longitude, 0);
-    const radius = (tb.radiusXM + tb.radiusYM) / 2;
-    const geo = new THREE.CylinderGeometry(radius * 0.58, radius, tb.heightM, 7);
-    const mat = new THREE.MeshStandardMaterial({
-      color: tb.color,
-      roughness: 0.9,
-      flatShading: true,
-    });
-    const hill = new THREE.Mesh(geo, mat);
-    hill.position.set(pos.x, tb.heightM / 2, pos.z);
-    hill.castShadow = true;
-    hill.receiveShadow = true;
-    cityGroup.add(hill);
-  });
+  // 6. Mountain blocks skipped inside the realistic 40 km² HD view so low-poly pyramids don't intrude on the skyline.
+  void DANANG_3D_TERRAIN_BLOCKS;
 
   // 7. Landmark high-rise buildings (with illuminated architectural roof trim)
   const edgesMat = new THREE.LineBasicMaterial({
@@ -949,6 +952,80 @@ export function createOrUpdateLabelSprite(
   const spriteMat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
   const sprite = new THREE.Sprite(spriteMat);
   sprite.scale.set(95, 27, 1);
+  return sprite;
+}
+
+/**
+ * Draws a crisp, compact pill-shaped sprite badge for real-world map landmarks and streets.
+ * Intentionally lighter and smaller than UAV tactical badges so UAVs always stand out.
+ */
+export function createAddressPillSprite(
+  text: string,
+  categoryColor: string,
+  compact = false
+): THREE.Sprite {
+  const cleanText = text.length > 30 ? `${text.slice(0, 29)}…` : text;
+  const fontSize = compact ? 18 : 20;
+  const padX = compact ? 14 : 16;
+  const dotRadius = compact ? 4.5 : 5.5;
+  const gap = 8;
+
+  const measureCanvas = document.createElement('canvas');
+  const mctx = measureCanvas.getContext('2d')!;
+  const font = `${compact ? '600' : '700'} ${fontSize}px Inter, system-ui, sans-serif`;
+  mctx.font = font;
+  const textWidth = Math.ceil(mctx.measureText(cleanText).width);
+
+  const width = Math.min(440, Math.max(96, padX * 2 + dotRadius * 2 + gap + textWidth));
+  const height = compact ? 38 : 44;
+
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d')!;
+
+  const r = height / 2;
+  ctx.fillStyle = compact ? 'rgba(15, 23, 42, 0.74)' : 'rgba(9, 14, 26, 0.84)';
+  ctx.strokeStyle = categoryColor;
+  ctx.globalAlpha = 0.92;
+  ctx.lineWidth = compact ? 2 : 2.5;
+
+  ctx.beginPath();
+  ctx.moveTo(r, 2);
+  ctx.lineTo(width - r, 2);
+  ctx.arc(width - r, r, r - 2, -Math.PI / 2, Math.PI / 2);
+  ctx.lineTo(r, height - 2);
+  ctx.arc(r, r, r - 2, Math.PI / 2, (Math.PI * 3) / 2);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = categoryColor;
+  ctx.beginPath();
+  ctx.arc(padX + dotRadius, r, dotRadius, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = compact ? '#e2e8f0' : '#f8fafc';
+  ctx.font = font;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(cleanText, padX + dotRadius * 2 + gap, r + 1);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+
+  const spriteMat = new THREE.SpriteMaterial({
+    map: tex,
+    transparent: true,
+    depthTest: false,
+    opacity: compact ? 0.86 : 0.95,
+  });
+  const sprite = new THREE.Sprite(spriteMat);
+  const aspect = width / height;
+  sprite.userData = { aspect, compact };
+  sprite.renderOrder = compact ? 5 : 8;
+  sprite.scale.set(aspect * 10, 10, 1);
   return sprite;
 }
 

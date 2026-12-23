@@ -1,10 +1,10 @@
 import { AltitudeReference, FlightPlan, RestrictedZone, UAVType, Waypoint4D } from '../../types/telemetry';
 
 export const DANANG_3D_MAP_BOUNDS = {
-  latMin: 16.038,
-  latMax: 16.0781,
-  lonMin: 108.2058,
-  lonMax: 108.2476,
+  latMin: 16.0125,
+  latMax: 16.0955,
+  lonMin: 108.2063,
+  lonMax: 108.2548,
 };
 
 const INNER_LAT_MIN = 16.056;
