@@ -260,7 +260,14 @@ export const useMonitoringStore = create<MonitoringStoreState>((set, get) => ({
     const state = get();
     const uav = state.uavStates[uavId];
     const flightId = uav?.flight_plan_id || 'UNLINKED';
-    const payload = buildVuongDecisionPayload(uavId, adjustment, reason, flightId, 'EXECUTING');
+    const payload = buildVuongDecisionPayload(
+      uavId,
+      adjustment,
+      reason,
+      flightId,
+      'EXECUTING',
+      uav?.callsign || uavId
+    );
     const decisionUrl = state.vuongOutboundUrl.replace(/monitoring-updates\/?$/, 'monitoring-decisions');
     const result = await postToVuong(decisionUrl, payload);
 

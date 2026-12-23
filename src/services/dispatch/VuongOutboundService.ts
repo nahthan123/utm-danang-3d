@@ -163,7 +163,8 @@ export function buildVuongDecisionPayload(
   adjustment: ResolutionAdjustment,
   reason: string,
   flightId: string = 'UNLINKED',
-  decisionStatus: 'PROPOSED' | 'APPROVED' | 'EXECUTING' | 'VERIFIED' = 'EXECUTING'
+  decisionStatus: 'PROPOSED' | 'APPROVED' | 'EXECUTING' | 'VERIFIED' = 'EXECUTING',
+  callsign?: string
 ): Record<string, unknown> {
   let instructionSummary = 'Điều chỉnh quỹ đạo bay kết hợp';
   if (adjustment.action_type === 'ALTITUDE_CHANGE') {
@@ -183,14 +184,17 @@ export function buildVuongDecisionPayload(
     timestampUtc: new Date().toISOString(),
     flightId,
     droneId: uavId,
+    ...(callsign ? { callsign } : {}),
     decisionStatus,
     actionType: adjustment.action_type,
     instructionSummary,
     parameters: {
       headingDeltaDeg: adjustment.heading_delta_deg,
+      targetHeadingDeg: adjustment.target_heading_deg,
       targetAltitudeM: adjustment.target_altitude_m,
       altitudeDeltaM: adjustment.altitude_delta_m,
       speedDeltaMps: adjustment.speed_delta_mps,
+      targetGroundSpeedMps: adjustment.target_ground_speed_mps,
     },
     reason,
   };
