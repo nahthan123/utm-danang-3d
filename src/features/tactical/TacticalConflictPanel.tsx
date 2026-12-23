@@ -123,7 +123,7 @@ export const TacticalConflictPanel: React.FC = () => {
 
   if (collapsed) {
     return (
-      <div className="absolute top-16 left-4 z-30 flex items-center gap-2 bg-slate-950/95 backdrop-blur-xl border border-slate-700/80 rounded-xl shadow-xl px-3 py-2 font-sans select-none">
+      <div className="absolute top-4 left-4 z-30 flex items-center gap-2 bg-slate-950/95 backdrop-blur-xl border border-slate-700/80 rounded-xl shadow-xl px-3 py-2 font-sans select-none">
         <button
           type="button"
           onClick={() => setCollapsed(false)}
@@ -173,7 +173,7 @@ export const TacticalConflictPanel: React.FC = () => {
   }
 
   return (
-    <div className="absolute top-16 left-4 z-30 w-96 max-h-[calc(100vh-8rem)] flex flex-col bg-slate-950/95 backdrop-blur-xl border border-slate-700/80 rounded-xl shadow-2xl overflow-hidden font-sans select-none animate-in fade-in slide-in-from-left duration-200">
+    <div className="absolute top-4 left-4 z-30 w-96 max-h-[calc(100vh-8rem)] flex flex-col bg-slate-950/95 backdrop-blur-xl border border-slate-700/80 rounded-xl shadow-2xl overflow-hidden font-sans select-none animate-in fade-in slide-in-from-left duration-200">
       {/* Header */}
       <div className="p-3 bg-gradient-to-r from-slate-900 to-slate-950 border-b border-slate-800 flex items-center justify-between gap-2">
         <button

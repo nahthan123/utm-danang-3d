@@ -177,16 +177,23 @@ export class TelemetrySynchronizer {
     const effectivePlanId = flightPlan ? (msg.flight_plan_id || flightPlan.plan_id) : msg.flight_plan_id;
     const planDeviation = flightPlan ? this.calculate4DPlanDeviation(msg, flightPlan) : undefined;
 
-    // Bounded trail history
-    const updatedTrail = [
-      ...existingState.trail,
-      {
-        latitude: msg.position.latitude,
-        longitude: msg.position.longitude,
-        altitude_m: msg.position.altitude_m,
-        timestamp: msg.timestamp,
-      },
-    ];
+    // Bounded trail history (reset on teleport/loop-reset jumps > 250m to avoid junk cross-map lines)
+    const newTrailPt = {
+      latitude: msg.position.latitude,
+      longitude: msg.position.longitude,
+      altitude_m: msg.position.altitude_m,
+      timestamp: msg.timestamp,
+    };
+    const prevTrailPt = existingState.trail[existingState.trail.length - 1];
+    const jumpDistM = prevTrailPt
+      ? haversineDistanceMeters(
+          prevTrailPt.latitude,
+          prevTrailPt.longitude,
+          newTrailPt.latitude,
+          newTrailPt.longitude
+        )
+      : 0;
+    const updatedTrail = jumpDistM > 250 ? [newTrailPt] : [...existingState.trail, newTrailPt];
 
     if (updatedTrail.length > this.config.maxTrailPoints) {
       updatedTrail.splice(0, updatedTrail.length - this.config.maxTrailPoints);

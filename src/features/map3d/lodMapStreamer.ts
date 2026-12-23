@@ -388,11 +388,15 @@ export class DaNangLodMapStreamer {
       if (!hasAerial) return;
 
       const pos = mesh.geometry?.attributes?.position as THREE.BufferAttribute | undefined;
+      const nrm = mesh.geometry?.attributes?.normal as THREE.BufferAttribute | undefined;
       if (!pos) return;
       for (let i = 0; i < pos.count; i++) {
+        // Ignore vertical edge-skirt vertices so terrain height stays accurate
+        if (nrm && Math.abs(nrm.getY(i)) < 0.5) continue;
         const vx = pos.getX(i);
         const vy = pos.getY(i);
         const vz = pos.getZ(i);
+        if (vy < -2.0) continue;
         const ix = Math.floor(((vx - this.gridMinX) / this.gridSpanX) * n);
         const iz = Math.floor(((vz - this.gridMinZ) / this.gridSpanZ) * n);
         if (ix >= 0 && ix < n && iz >= 0 && iz < n) {
@@ -454,13 +458,16 @@ export class DaNangLodMapStreamer {
 
     camera.getWorldDirection(this.camForward);
 
-    // Score all eligible cells with hysteresis + forward-direction priority
+    // Score all eligible cells with hysteresis + forward-direction priority, caching distances once per cell
     const eligibleIds = new Set<string>();
+    const cellDistCache = new Map<string, number>();
     if (!isHighAltitudeOverview) {
       const scored: Array<{ cell: RuntimeCell; dist: number; prioDist: number }> = [];
       for (const cell of this.cells) {
         const distCam = camera.position.distanceTo(cell.worldCenter);
         const distFocus = focusTarget.distanceTo(cell.worldCenter);
+        const baseDist = Math.min(distCam, distFocus);
+        cellDistCache.set(cell.manifest.id, baseDist);
         const margin = cell.wantHigh ? this.hysteresisMargin : 0;
         const isEligible =
           distCam <= this.camNearRadius + margin ||
@@ -469,7 +476,6 @@ export class DaNangLodMapStreamer {
           this.toCellDir.copy(cell.worldCenter).sub(camera.position).normalize();
           const inFrontBonus =
             this.toCellDir.dot(this.camForward) > 0.35 ? this.forwardPriorityBonus : 0;
-          const baseDist = Math.min(distCam, distFocus);
           scored.push({ cell, dist: baseDist, prioDist: baseDist - inFrontBonus });
         }
       }
@@ -484,10 +490,7 @@ export class DaNangLodMapStreamer {
 
     for (const cell of this.cells) {
       const shouldBeHigh = eligibleIds.has(cell.manifest.id);
-      const dist = Math.min(
-        camera.position.distanceTo(cell.worldCenter),
-        focusTarget.distanceTo(cell.worldCenter)
-      );
+      const dist = cellDistCache.get(cell.manifest.id) ?? Infinity;
 
       if (shouldBeHigh) {
         cell.lastUsedMs = nowMs;

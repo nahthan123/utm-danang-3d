@@ -213,4 +213,34 @@ describe('TelemetrySynchronizer (Part 2 Simulation Output vs Part 4 Observed Sta
     expect(state.is_unlinked_plan).toBe(false);
     expect(state.plan_deviation).toBeDefined();
   });
+
+  it('tự ngắt và làm mới trail khi UAV nhảy đột ngột > 250m (tránh vẽ đường chỉ rác xuyên bản đồ)', () => {
+    const t0 = new Date('2026-10-18T10:00:00.000Z');
+    const step1 = synchronizer.processTelemetry(
+      { ...part2OutputSample1, sequence: 100, position: { latitude: 16.0612, longitude: 108.2245, altitude_m: 80, altitude_reference: 'MSL' } },
+      undefined,
+      testPlan,
+      t0
+    );
+    expect(step1.state.trail).toHaveLength(1);
+
+    // Normal short movement (~22m north) keeps trail growing
+    const step2 = synchronizer.processTelemetry(
+      { ...part2OutputSample1, sequence: 101, timestamp: '2026-10-18T10:00:01.000Z', position: { latitude: 16.0614, longitude: 108.2245, altitude_m: 80, altitude_reference: 'MSL' } },
+      step1.state,
+      testPlan,
+      new Date('2026-10-18T10:00:01.000Z')
+    );
+    expect(step2.state.trail).toHaveLength(2);
+
+    // Teleport / loop reset (> 600m jump) resets trail cleanly to the new position
+    const step3 = synchronizer.processTelemetry(
+      { ...part2OutputSample1, sequence: 102, timestamp: '2026-10-18T10:00:02.000Z', position: { latitude: 16.0675, longitude: 108.2280, altitude_m: 80, altitude_reference: 'MSL' } },
+      step2.state,
+      testPlan,
+      new Date('2026-10-18T10:00:02.000Z')
+    );
+    expect(step3.state.trail).toHaveLength(1);
+    expect(step3.state.trail[0].latitude).toBe(16.0675);
+  });
 });

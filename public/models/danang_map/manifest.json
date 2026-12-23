@@ -8,8 +8,8 @@
   "groundOffsetY": 0.0,
   "boundsLocal": {
     "minX": -2643.66,
-    "maxX": 2599.36,
-    "minZ": -4614.59,
+    "maxX": 2598.71,
+    "minZ": -4613.9,
     "maxZ": 4618.51
   },
   "boundsWgs84": {
@@ -19,31 +19,31 @@
     "lonMax": 108.2548
   },
   "overviewFile": "overview.glb",
-  "overviewSizeBytes": 22317436,
-  "overviewTriangles": 193930,
+  "overviewSizeBytes": 21158928,
+  "overviewTriangles": 179274,
   "cells": [
     {
       "id": "n_0_0",
       "col": 0,
       "row": 0,
       "file": "chunks/n_0_0.glb",
-      "sizeBytes": 799036,
-      "triangles": 2048,
+      "sizeBytes": 810540,
+      "triangles": 2304,
       "buildings": 0,
       "centerLocal": [
         -2209.66,
-        1.4,
+        -0.6,
         -4241.24
       ],
       "boundsMin": [
-        -2583.01,
-        -0.0,
-        -4614.59
+        -2582.16,
+        -4.0,
+        -4613.74
       ],
       "boundsMax": [
-        -1836.31,
+        -1837.16,
         2.8,
-        -3867.89
+        -3868.74
       ]
     },
     {
@@ -51,21 +51,21 @@
       "col": 1,
       "row": 0,
       "file": "chunks/n_0_1.glb",
-      "sizeBytes": 1983900,
-      "triangles": 7159,
+      "sizeBytes": 1995420,
+      "triangles": 7415,
       "buildings": 319,
       "centerLocal": [
         -1464.33,
-        66.27,
-        -4240.51
+        64.27,
+        -4240.09
       ],
       "boundsMin": [
-        -1837.68,
-        -0.0,
-        -4614.59
+        -1836.83,
+        -4.0,
+        -4613.74
       ],
       "boundsMax": [
-        -1090.98,
+        -1091.83,
         132.54,
         -3866.43
       ]
@@ -75,18 +75,18 @@
       "col": 0,
       "row": 1,
       "file": "chunks/n_1_0.glb",
-      "sizeBytes": 1041088,
-      "triangles": 2796,
+      "sizeBytes": 1052616,
+      "triangles": 3052,
       "buildings": 42,
       "centerLocal": [
-        -2208.07,
-        8.4,
-        -3494.31
+        -2207.64,
+        6.4,
+        -3493.89
       ],
       "boundsMin": [
-        -2583.01,
-        0.0,
-        -3869.26
+        -2582.16,
+        -4.0,
+        -3868.41
       ],
       "boundsMax": [
         -1833.13,
@@ -99,17 +99,17 @@
       "col": 1,
       "row": 1,
       "file": "chunks/n_1_1.glb",
-      "sizeBytes": 5797444,
-      "triangles": 38429,
+      "sizeBytes": 5808964,
+      "triangles": 38685,
       "buildings": 2196,
       "centerLocal": [
         -1456.72,
-        35.51,
+        33.51,
         -3494.94
       ],
       "boundsMin": [
         -1842.47,
-        1.51,
+        -2.49,
         -3874.09
       ],
       "boundsMax": [
@@ -123,23 +123,23 @@
       "col": 2,
       "row": 0,
       "file": "chunks/n_0_2.glb",
-      "sizeBytes": 1329744,
-      "triangles": 6036,
+      "sizeBytes": 1341264,
+      "triangles": 6292,
       "buildings": 262,
       "centerLocal": [
-        -714.81,
-        8.5,
-        -4241.24
+        -714.39,
+        6.51,
+        -4241.32
       ],
       "boundsMin": [
-        -1092.35,
-        -0.0,
-        -4614.59
+        -1091.5,
+        -4.0,
+        -4613.9
       ],
       "boundsMax": [
         -337.28,
         17.01,
-        -3867.89
+        -3868.74
       ]
     },
     {
@@ -147,18 +147,18 @@
       "col": 3,
       "row": 0,
       "file": "chunks/n_0_3.glb",
-      "sizeBytes": 4482592,
-      "triangles": 25177,
+      "sizeBytes": 4494116,
+      "triangles": 25433,
       "buildings": 1377,
       "centerLocal": [
         28.02,
-        33.43,
-        -4235.15
+        31.43,
+        -4234.81
       ],
       "boundsMin": [
         -352.26,
-        0.65,
-        -4614.59
+        -3.35,
+        -4613.9
       ],
       "boundsMax": [
         408.29,
@@ -171,21 +171,21 @@
       "col": 2,
       "row": 1,
       "file": "chunks/n_1_2.glb",
-      "sizeBytes": 1814872,
-      "triangles": 9581,
+      "sizeBytes": 1826392,
+      "triangles": 9837,
       "buildings": 447,
       "centerLocal": [
-        -721.75,
-        42.32,
-        -3482.21
+        -722.18,
+        40.33,
+        -3481.78
       ],
       "boundsMin": [
         -1097.86,
-        -0.02,
-        -3869.26
+        -4.0,
+        -3868.41
       ],
       "boundsMax": [
-        -345.65,
+        -346.5,
         84.65,
         -3095.16
       ]
@@ -195,17 +195,17 @@
       "col": 3,
       "row": 1,
       "file": "chunks/n_1_3.glb",
-      "sizeBytes": 3643608,
-      "triangles": 18862,
+      "sizeBytes": 3655128,
+      "triangles": 19118,
       "buildings": 1026,
       "centerLocal": [
-        36.55,
-        14.25,
+        36.97,
+        12.26,
         -3482.98
       ],
       "boundsMin": [
-        -347.01,
-        -0.0,
+        -346.16,
+        -4.0,
         -3871.63
       ],
       "boundsMax": [
@@ -219,18 +219,18 @@
       "col": 4,
       "row": 0,
       "file": "chunks/n_0_4.glb",
-      "sizeBytes": 3859692,
-      "triangles": 20634,
+      "sizeBytes": 3871200,
+      "triangles": 20890,
       "buildings": 1109,
       "centerLocal": [
         774.85,
-        20.61,
-        -4236.34
+        18.61,
+        -4236.0
       ],
       "boundsMin": [
         383.03,
-        -0.0,
-        -4614.59
+        -4.0,
+        -4613.9
       ],
       "boundsMax": [
         1166.67,
@@ -243,21 +243,21 @@
       "col": 5,
       "row": 0,
       "file": "chunks/n_0_5.glb",
-      "sizeBytes": 5716984,
-      "triangles": 36401,
+      "sizeBytes": 5728512,
+      "triangles": 36657,
       "buildings": 2133,
       "centerLocal": [
-        1504.71,
-        19.56,
-        -4237.66
+        1504.44,
+        17.57,
+        -4237.31
       ],
       "boundsMin": [
         1119.07,
-        3.24,
-        -4614.59
+        -0.76,
+        -4613.9
       ],
       "boundsMax": [
-        1890.35,
+        1889.82,
         35.89,
         -3860.72
       ]
@@ -267,17 +267,17 @@
       "col": 4,
       "row": 1,
       "file": "chunks/n_1_4.glb",
-      "sizeBytes": 4978884,
-      "triangles": 29304,
+      "sizeBytes": 4990408,
+      "triangles": 29560,
       "buildings": 1654,
       "centerLocal": [
         771.7,
-        22.68,
+        20.68,
         -3495.12
       ],
       "boundsMin": [
         388.07,
-        3.2,
+        -0.8,
         -3877.32
       ],
       "boundsMax": [
@@ -291,21 +291,21 @@
       "col": 5,
       "row": 1,
       "file": "chunks/n_1_5.glb",
-      "sizeBytes": 6062460,
-      "triangles": 40079,
+      "sizeBytes": 6073988,
+      "triangles": 40335,
       "buildings": 2374,
       "centerLocal": [
-        1510.8,
-        46.87,
+        1510.45,
+        44.87,
         -3497.35
       ],
       "boundsMin": [
         1131.26,
-        0.65,
+        -3.35,
         -3878.65
       ],
       "boundsMax": [
-        1890.35,
+        1889.65,
         93.08,
         -3116.05
       ]
@@ -315,17 +315,17 @@
       "col": 0,
       "row": 2,
       "file": "chunks/n_2_0.glb",
-      "sizeBytes": 4493076,
-      "triangles": 27084,
+      "sizeBytes": 4504604,
+      "triangles": 27340,
       "buildings": 1476,
       "centerLocal": [
         -2177.19,
-        27.27,
+        25.27,
         -2745.3
       ],
       "boundsMin": [
         -2583.09,
-        0.73,
+        -3.27,
         -3124.96
       ],
       "boundsMax": [
@@ -339,17 +339,17 @@
       "col": 1,
       "row": 2,
       "file": "chunks/n_2_1.glb",
-      "sizeBytes": 6706160,
-      "triangles": 45662,
+      "sizeBytes": 6717688,
+      "triangles": 45918,
       "buildings": 2569,
       "centerLocal": [
         -1467.03,
-        57.72,
+        55.72,
         -2749.16
       ],
       "boundsMin": [
         -1853.31,
-        4.6,
+        0.6,
         -3131.19
       ],
       "boundsMax": [
@@ -363,17 +363,17 @@
       "col": 0,
       "row": 3,
       "file": "chunks/n_3_0.glb",
-      "sizeBytes": 6870620,
-      "triangles": 48257,
+      "sizeBytes": 6882144,
+      "triangles": 48513,
       "buildings": 2738,
       "centerLocal": [
-        -2203.88,
-        24.42,
+        -2203.89,
+        22.89,
         -2009.51
       ],
       "boundsMin": [
         -2583.31,
-        4.17,
+        1.1,
         -2391.69
       ],
       "boundsMax": [
@@ -387,17 +387,17 @@
       "col": 1,
       "row": 3,
       "file": "chunks/n_3_1.glb",
-      "sizeBytes": 6216704,
-      "triangles": 42119,
+      "sizeBytes": 6228228,
+      "triangles": 42375,
       "buildings": 2158,
       "centerLocal": [
-        -1458.33,
-        41.49,
-        -2001.7
+        -1458.34,
+        39.52,
+        -2001.69
       ],
       "boundsMin": [
         -1843.76,
-        5.09,
+        1.15,
         -2386.39
       ],
       "boundsMax": [
@@ -411,21 +411,21 @@
       "col": 2,
       "row": 2,
       "file": "chunks/n_2_2.glb",
-      "sizeBytes": 2714360,
-      "triangles": 14588,
+      "sizeBytes": 2725868,
+      "triangles": 14844,
       "buildings": 746,
       "centerLocal": [
-        -723.13,
-        84.65,
+        -723.56,
+        82.65,
         -2762.23
       ],
       "boundsMin": [
         -1100.62,
-        -0.01,
+        -4.0,
         -3150.51
       ],
       "boundsMax": [
-        -345.65,
+        -346.5,
         169.3,
         -2373.95
       ]
@@ -435,17 +435,17 @@
       "col": 3,
       "row": 2,
       "file": "chunks/n_2_3.glb",
-      "sizeBytes": 3921220,
-      "triangles": 21899,
+      "sizeBytes": 3932740,
+      "triangles": 22155,
       "buildings": 1219,
       "centerLocal": [
-        31.08,
-        26.8,
+        31.5,
+        24.8,
         -2747.51
       ],
       "boundsMin": [
-        -347.01,
-        -0.0,
+        -346.16,
+        -4.0,
         -3163.84
       ],
       "boundsMax": [
@@ -459,23 +459,23 @@
       "col": 2,
       "row": 3,
       "file": "chunks/n_3_2.glb",
-      "sizeBytes": 3915652,
-      "triangles": 24790,
+      "sizeBytes": 3927180,
+      "triangles": 25046,
       "buildings": 1054,
       "centerLocal": [
-        -722.81,
-        77.0,
-        -2009.54
+        -723.24,
+        75.0,
+        -2009.88
       ],
       "boundsMin": [
         -1099.98,
-        0.0,
+        -4.0,
         -2387.18
       ],
       "boundsMax": [
-        -345.65,
+        -346.5,
         154.0,
-        -1631.89
+        -1632.59
       ]
     },
     {
@@ -483,17 +483,17 @@
       "col": 3,
       "row": 3,
       "file": "chunks/n_3_3.glb",
-      "sizeBytes": 3108792,
-      "triangles": 15090,
+      "sizeBytes": 3120312,
+      "triangles": 15346,
       "buildings": 768,
       "centerLocal": [
-        44.48,
-        83.38,
+        44.91,
+        81.38,
         -2017.43
       ],
       "boundsMin": [
-        -347.01,
-        -0.0,
+        -346.16,
+        -4.0,
         -2407.09
       ],
       "boundsMax": [
@@ -507,17 +507,17 @@
       "col": 4,
       "row": 2,
       "file": "chunks/n_2_4.glb",
-      "sizeBytes": 3859824,
-      "triangles": 20923,
+      "sizeBytes": 3871352,
+      "triangles": 21179,
       "buildings": 1185,
       "centerLocal": [
         759.1,
-        25.84,
-        -2757.91
+        23.83,
+        -2757.9
       ],
       "boundsMin": [
         366.6,
-        4.94,
+        0.94,
         -3147.54
       ],
       "boundsMax": [
@@ -531,21 +531,21 @@
       "col": 5,
       "row": 2,
       "file": "chunks/n_2_5.glb",
-      "sizeBytes": 3156368,
-      "triangles": 14589,
+      "sizeBytes": 3167876,
+      "triangles": 14845,
       "buildings": 809,
       "centerLocal": [
-        1514.28,
-        57.05,
-        -2747.18
+        1513.86,
+        55.05,
+        -2747.19
       ],
       "boundsMin": [
         1138.21,
-        -0.01,
+        -4.0,
         -3128.8
       ],
       "boundsMax": [
-        1890.35,
+        1889.5,
         114.11,
         -2365.57
       ]
@@ -555,17 +555,17 @@
       "col": 4,
       "row": 3,
       "file": "chunks/n_3_4.glb",
-      "sizeBytes": 3675080,
-      "triangles": 18946,
+      "sizeBytes": 3686604,
+      "triangles": 19202,
       "buildings": 1077,
       "centerLocal": [
         771.23,
-        45.13,
+        43.13,
         -2024.88
       ],
       "boundsMin": [
         393.79,
-        5.41,
+        1.41,
         -2427.07
       ],
       "boundsMax": [
@@ -579,21 +579,21 @@
       "col": 5,
       "row": 3,
       "file": "chunks/n_3_5.glb",
-      "sizeBytes": 2586132,
-      "triangles": 10260,
+      "sizeBytes": 2597660,
+      "triangles": 10516,
       "buildings": 533,
       "centerLocal": [
-        1508.57,
-        104.87,
+        1508.14,
+        102.88,
         -2004.91
       ],
       "boundsMin": [
         1126.79,
-        0.0,
+        -4.0,
         -2387.33
       ],
       "boundsMax": [
-        1890.35,
+        1889.5,
         209.75,
         -1622.49
       ]
@@ -603,17 +603,17 @@
       "col": 0,
       "row": 4,
       "file": "chunks/n_4_0.glb",
-      "sizeBytes": 7480416,
-      "triangles": 54587,
+      "sizeBytes": 7491932,
+      "triangles": 54843,
       "buildings": 3266,
       "centerLocal": [
         -2207.15,
-        55.52,
+        54.46,
         -1263.01
       ],
       "boundsMin": [
         -2583.65,
-        4.13,
+        2.01,
         -1643.55
       ],
       "boundsMax": [
@@ -627,17 +627,17 @@
       "col": 1,
       "row": 4,
       "file": "chunks/n_4_1.glb",
-      "sizeBytes": 7208588,
-      "triangles": 50415,
+      "sizeBytes": 7220104,
+      "triangles": 50671,
       "buildings": 2965,
       "centerLocal": [
         -1488.07,
-        33.47,
-        -1264.27
+        31.47,
+        -1264.26
       ],
       "boundsMin": [
         -1893.56,
-        5.94,
+        1.94,
         -1647.47
       ],
       "boundsMax": [
@@ -651,17 +651,17 @@
       "col": 0,
       "row": 5,
       "file": "chunks/n_5_0.glb",
-      "sizeBytes": 6560184,
-      "triangles": 45648,
+      "sizeBytes": 6571704,
+      "triangles": 45904,
       "buildings": 2656,
       "centerLocal": [
-        -2206.14,
-        32.71,
+        -2205.82,
+        30.71,
         -516.77
       ],
       "boundsMin": [
-        -2583.01,
-        5.97,
+        -2582.36,
+        1.97,
         -892.32
       ],
       "boundsMax": [
@@ -675,17 +675,17 @@
       "col": 1,
       "row": 5,
       "file": "chunks/n_5_1.glb",
-      "sizeBytes": 7480312,
-      "triangles": 52893,
+      "sizeBytes": 7491828,
+      "triangles": 53149,
       "buildings": 3122,
       "centerLocal": [
         -1463.71,
-        46.4,
+        44.39,
         -520.6
       ],
       "boundsMin": [
         -1842.83,
-        5.66,
+        1.66,
         -900.99
       ],
       "boundsMax": [
@@ -699,21 +699,21 @@
       "col": 2,
       "row": 4,
       "file": "chunks/n_4_2.glb",
-      "sizeBytes": 3688816,
-      "triangles": 23104,
+      "sizeBytes": 3700316,
+      "triangles": 23360,
       "buildings": 1241,
       "centerLocal": [
-        -723.9,
-        57.15,
-        -1258.75
+        -724.33,
+        55.16,
+        -1258.33
       ],
       "boundsMin": [
         -1102.15,
-        -0.01,
-        -1633.26
+        -4.0,
+        -1632.41
       ],
       "boundsMax": [
-        -345.65,
+        -346.5,
         114.31,
         -884.24
       ]
@@ -723,23 +723,23 @@
       "col": 3,
       "row": 4,
       "file": "chunks/n_4_3.glb",
-      "sizeBytes": 4313544,
-      "triangles": 27855,
+      "sizeBytes": 4325060,
+      "triangles": 28111,
       "buildings": 1608,
       "centerLocal": [
-        30.72,
-        47.95,
-        -1262.39
+        31.14,
+        45.95,
+        -1262.82
       ],
       "boundsMin": [
-        -347.01,
-        -0.01,
+        -346.16,
+        -4.01,
         -1638.23
       ],
       "boundsMax": [
         408.45,
         95.91,
-        -886.56
+        -887.41
       ]
     },
     {
@@ -747,21 +747,21 @@
       "col": 2,
       "row": 5,
       "file": "chunks/n_5_2.glb",
-      "sizeBytes": 3044032,
-      "triangles": 17546,
+      "sizeBytes": 3055548,
+      "triangles": 17802,
       "buildings": 928,
       "centerLocal": [
-        -721.63,
-        52.79,
-        -520.03
+        -722.05,
+        50.79,
+        -520.04
       ],
       "boundsMin": [
         -1097.61,
-        -0.0,
+        -4.0,
         -899.69
       ],
       "boundsMax": [
-        -345.65,
+        -346.5,
         105.58,
         -140.38
       ]
@@ -771,23 +771,23 @@
       "col": 3,
       "row": 5,
       "file": "chunks/n_5_3.glb",
-      "sizeBytes": 8872556,
-      "triangles": 218787,
+      "sizeBytes": 8884072,
+      "triangles": 219043,
       "buildings": 800,
       "centerLocal": [
         -108.94,
         23.46,
-        -514.58
+        -514.5
       ],
       "boundsMin": [
         -621.11,
         -20.79,
-        -887.93
+        -887.08
       ],
       "boundsMax": [
         403.23,
         67.7,
-        -141.23
+        -141.91
       ]
     },
     {
@@ -795,17 +795,17 @@
       "col": 4,
       "row": 4,
       "file": "chunks/n_4_4.glb",
-      "sizeBytes": 5563104,
-      "triangles": 35606,
+      "sizeBytes": 5574624,
+      "triangles": 35862,
       "buildings": 2044,
       "centerLocal": [
         771.87,
-        33.86,
-        -1258.42
+        31.9,
+        -1258.41
       ],
       "boundsMin": [
         393.23,
-        4.8,
+        0.88,
         -1640.54
       ],
       "boundsMax": [
@@ -819,21 +819,21 @@
       "col": 5,
       "row": 4,
       "file": "chunks/n_4_5.glb",
-      "sizeBytes": 3502796,
-      "triangles": 18435,
+      "sizeBytes": 3514300,
+      "triangles": 18691,
       "buildings": 1038,
       "centerLocal": [
-        1513.72,
-        94.89,
+        1513.3,
+        92.89,
         -1263.22
       ],
       "boundsMin": [
         1137.09,
-        -0.01,
+        -4.0,
         -1643.57
       ],
       "boundsMax": [
-        1890.35,
+        1889.5,
         189.79,
         -882.87
       ]
@@ -843,23 +843,23 @@
       "col": 4,
       "row": 5,
       "file": "chunks/n_5_4.glb",
-      "sizeBytes": 6428084,
-      "triangles": 43512,
+      "sizeBytes": 6439604,
+      "triangles": 43768,
       "buildings": 2496,
       "centerLocal": [
-        758.26,
-        55.99,
-        -516.12
+        758.25,
+        53.99,
+        -516.46
       ],
       "boundsMin": [
         366.4,
-        4.6,
+        0.6,
         -891.0
       ],
       "boundsMax": [
         1150.11,
         107.38,
-        -141.23
+        -141.91
       ]
     },
     {
@@ -867,23 +867,23 @@
       "col": 5,
       "row": 5,
       "file": "chunks/n_5_5.glb",
-      "sizeBytes": 5035032,
-      "triangles": 31143,
+      "sizeBytes": 5046552,
+      "triangles": 31399,
       "buildings": 1747,
       "centerLocal": [
-        1506.16,
-        30.19,
-        -520.89
+        1505.74,
+        28.2,
+        -521.23
       ],
       "boundsMin": [
         1121.97,
-        -0.02,
+        -4.0,
         -900.55
       ],
       "boundsMax": [
-        1890.35,
+        1889.5,
         60.39,
-        -141.23
+        -141.91
       ]
     },
     {
@@ -891,18 +891,18 @@
       "col": 0,
       "row": 0,
       "file": "chunks/s_0_0.glb",
-      "sizeBytes": 5353548,
-      "triangles": 33918,
+      "sizeBytes": 5365068,
+      "triangles": 34174,
       "buildings": 1876,
       "centerLocal": [
-        -1496.45,
-        27.95,
-        527.24
+        -1496.09,
+        25.95,
+        527.58
       ],
       "boundsMin": [
-        -1874.0,
-        1.81,
-        144.34
+        -1873.29,
+        -2.19,
+        145.02
       ],
       "boundsMax": [
         -1118.89,
@@ -915,18 +915,18 @@
       "col": 1,
       "row": 0,
       "file": "chunks/s_0_1.glb",
-      "sizeBytes": 3033636,
-      "triangles": 15059,
+      "sizeBytes": 3045152,
+      "triangles": 15315,
       "buildings": 794,
       "centerLocal": [
         -752.73,
-        34.6,
-        518.87
+        32.59,
+        519.21
       ],
       "boundsMin": [
         -1133.68,
-        -1.83,
-        144.34
+        -5.83,
+        145.02
       ],
       "boundsMax": [
         -371.77,
@@ -939,17 +939,17 @@
       "col": 0,
       "row": 1,
       "file": "chunks/s_1_0.glb",
-      "sizeBytes": 6095324,
-      "triangles": 40339,
+      "sizeBytes": 6106840,
+      "triangles": 40595,
       "buildings": 2226,
       "centerLocal": [
-        -1497.49,
-        19.44,
+        -1497.48,
+        17.63,
         1266.43
       ],
       "boundsMin": [
         -1875.62,
-        2.97,
+        -0.64,
         888.62
       ],
       "boundsMax": [
@@ -963,17 +963,17 @@
       "col": 1,
       "row": 1,
       "file": "chunks/s_1_1.glb",
-      "sizeBytes": 3908600,
-      "triangles": 21107,
+      "sizeBytes": 3920112,
+      "triangles": 21363,
       "buildings": 1121,
       "centerLocal": [
-        -751.65,
-        31.95,
+        -751.64,
+        29.95,
         1264.11
       ],
       "boundsMin": [
         -1136.59,
-        -1.83,
+        -5.83,
         883.13
       ],
       "boundsMax": [
@@ -987,18 +987,18 @@
       "col": 2,
       "row": 0,
       "file": "chunks/s_0_2.glb",
-      "sizeBytes": 1150016,
-      "triangles": 4185,
+      "sizeBytes": 1161536,
+      "triangles": 4441,
       "buildings": 138,
       "centerLocal": [
         -12.37,
-        35.55,
-        520.76
+        33.55,
+        521.1
       ],
       "boundsMin": [
         -392.47,
-        -1.84,
-        144.34
+        -5.83,
+        145.02
       ],
       "boundsMax": [
         367.73,
@@ -1011,18 +1011,18 @@
       "col": 3,
       "row": 0,
       "file": "chunks/s_0_3.glb",
-      "sizeBytes": 5047512,
-      "triangles": 30734,
+      "sizeBytes": 5059032,
+      "triangles": 30990,
       "buildings": 1690,
       "centerLocal": [
         737.24,
-        30.5,
-        530.93
+        28.5,
+        531.27
       ],
       "boundsMin": [
         356.82,
-        -1.83,
-        144.34
+        -5.83,
+        145.02
       ],
       "boundsMax": [
         1117.65,
@@ -1035,23 +1035,23 @@
       "col": 2,
       "row": 1,
       "file": "chunks/s_1_2.glb",
-      "sizeBytes": 1629400,
-      "triangles": 4599,
+      "sizeBytes": 1640916,
+      "triangles": 4855,
       "buildings": 139,
       "centerLocal": [
-        -11.63,
-        13.54,
-        1260.89
+        -12.06,
+        11.54,
+        1260.82
       ],
       "boundsMin": [
         -386.62,
-        -1.83,
+        -5.83,
         885.4
       ],
       "boundsMax": [
-        363.36,
+        362.51,
         28.9,
-        1636.37
+        1636.23
       ]
     },
     {
@@ -1059,17 +1059,17 @@
       "col": 3,
       "row": 1,
       "file": "chunks/s_1_3.glb",
-      "sizeBytes": 3047648,
-      "triangles": 16339,
+      "sizeBytes": 3059168,
+      "triangles": 16595,
       "buildings": 869,
       "centerLocal": [
-        743.71,
-        16.41,
+        744.13,
+        14.41,
         1263.02
       ],
       "boundsMin": [
-        362.0,
-        -1.83,
+        362.85,
+        -5.83,
         887.36
       ],
       "boundsMax": [
@@ -1083,18 +1083,18 @@
       "col": 4,
       "row": 0,
       "file": "chunks/s_0_4.glb",
-      "sizeBytes": 5066972,
-      "triangles": 30115,
+      "sizeBytes": 5078488,
+      "triangles": 30371,
       "buildings": 1829,
       "centerLocal": [
         1479.0,
-        42.83,
-        521.05
+        40.83,
+        521.39
       ],
       "boundsMin": [
         1085.46,
-        2.25,
-        144.34
+        -1.75,
+        145.02
       ],
       "boundsMax": [
         1872.54,
@@ -1107,21 +1107,21 @@
       "col": 5,
       "row": 0,
       "file": "chunks/s_0_5.glb",
-      "sizeBytes": 1293780,
-      "triangles": 4824,
+      "sizeBytes": 1305308,
+      "triangles": 5080,
       "buildings": 144,
       "centerLocal": [
-        2211.34,
-        45.74,
-        521.92
+        2210.91,
+        43.74,
+        522.35
       ],
       "boundsMin": [
         1823.32,
-        -1.84,
-        144.34
+        -5.84,
+        145.19
       ],
       "boundsMax": [
-        2599.36,
+        2598.51,
         93.33,
         899.51
       ]
@@ -1131,17 +1131,17 @@
       "col": 4,
       "row": 1,
       "file": "chunks/s_1_4.glb",
-      "sizeBytes": 5844124,
-      "triangles": 37516,
+      "sizeBytes": 5855640,
+      "triangles": 37772,
       "buildings": 2143,
       "centerLocal": [
         1475.05,
-        29.25,
+        27.25,
         1263.68
       ],
       "boundsMin": [
         1085.56,
-        2.69,
+        -1.31,
         868.35
       ],
       "boundsMax": [
@@ -1155,21 +1155,21 @@
       "col": 5,
       "row": 1,
       "file": "chunks/s_1_5.glb",
-      "sizeBytes": 2506524,
-      "triangles": 11631,
+      "sizeBytes": 2518044,
+      "triangles": 11887,
       "buildings": 487,
       "centerLocal": [
-        2214.85,
-        19.34,
+        2214.43,
+        17.35,
         1265.55
       ],
       "boundsMin": [
         1830.35,
-        -1.83,
+        -5.83,
         873.98
       ],
       "boundsMax": [
-        2599.36,
+        2598.51,
         40.52,
         1657.12
       ]
@@ -1179,17 +1179,17 @@
       "col": 0,
       "row": 2,
       "file": "chunks/s_2_0.glb",
-      "sizeBytes": 6328368,
-      "triangles": 42372,
+      "sizeBytes": 6339888,
+      "triangles": 42628,
       "buildings": 2328,
       "centerLocal": [
-        -1498.46,
-        19.78,
-        2006.73
+        -1498.45,
+        17.8,
+        2006.72
       ],
       "boundsMin": [
         -1875.84,
-        3.09,
+        -0.86,
         1625.0
       ],
       "boundsMax": [
@@ -1203,17 +1203,17 @@
       "col": 1,
       "row": 2,
       "file": "chunks/s_2_1.glb",
-      "sizeBytes": 4818476,
-      "triangles": 29215,
+      "sizeBytes": 4829996,
+      "triangles": 29471,
       "buildings": 1568,
       "centerLocal": [
         -740.69,
-        45.09,
-        2006.52
+        43.11,
+        2006.53
       ],
       "boundsMin": [
         -1135.93,
-        0.69,
+        -3.27,
         1621.24
       ],
       "boundsMax": [
@@ -1227,17 +1227,17 @@
       "col": 0,
       "row": 3,
       "file": "chunks/s_3_0.glb",
-      "sizeBytes": 2952308,
-      "triangles": 14213,
+      "sizeBytes": 2963816,
+      "triangles": 14469,
       "buildings": 728,
       "centerLocal": [
         -1481.51,
-        24.77,
+        22.88,
         2752.42
       ],
       "boundsMin": [
         -1875.46,
-        -0.83,
+        -4.62,
         2372.69
       ],
       "boundsMax": [
@@ -1251,17 +1251,17 @@
       "col": 1,
       "row": 3,
       "file": "chunks/s_3_1.glb",
-      "sizeBytes": 4691592,
-      "triangles": 28891,
+      "sizeBytes": 4703112,
+      "triangles": 29147,
       "buildings": 1573,
       "centerLocal": [
         -754.02,
-        20.09,
+        18.09,
         2751.27
       ],
       "boundsMin": [
         -1133.29,
-        -1.83,
+        -5.83,
         2375.12
       ],
       "boundsMax": [
@@ -1275,18 +1275,18 @@
       "col": 2,
       "row": 2,
       "file": "chunks/s_2_2.glb",
-      "sizeBytes": 2445728,
-      "triangles": 7421,
+      "sizeBytes": 2457248,
+      "triangles": 7677,
       "buildings": 311,
       "centerLocal": [
-        -13.8,
-        71.0,
-        2015.67
+        -13.79,
+        69.0,
+        2015.88
       ],
       "boundsMin": [
         -397.02,
-        -0.68,
-        1635.0
+        -4.68,
+        1635.42
       ],
       "boundsMax": [
         369.43,
@@ -1299,17 +1299,17 @@
       "col": 3,
       "row": 2,
       "file": "chunks/s_2_3.glb",
-      "sizeBytes": 2371472,
-      "triangles": 10840,
+      "sizeBytes": 2382996,
+      "triangles": 11096,
       "buildings": 523,
       "centerLocal": [
         734.95,
-        19.52,
+        17.52,
         2009.85
       ],
       "boundsMin": [
         354.65,
-        -1.84,
+        -5.83,
         1631.41
       ],
       "boundsMax": [
@@ -1323,21 +1323,21 @@
       "col": 2,
       "row": 3,
       "file": "chunks/s_3_2.glb",
-      "sizeBytes": 2367992,
-      "triangles": 9317,
+      "sizeBytes": 2379512,
+      "triangles": 9573,
       "buildings": 401,
       "centerLocal": [
-        -15.47,
-        12.4,
-        2751.22
+        -15.9,
+        10.4,
+        2751.23
       ],
       "boundsMin": [
         -394.3,
-        -1.84,
+        -5.83,
         2369.07
       ],
       "boundsMax": [
-        363.36,
+        362.51,
         26.63,
         3133.38
       ]
@@ -1347,17 +1347,17 @@
       "col": 3,
       "row": 3,
       "file": "chunks/s_3_3.glb",
-      "sizeBytes": 2533408,
-      "triangles": 11479,
+      "sizeBytes": 2544932,
+      "triangles": 11735,
       "buildings": 604,
       "centerLocal": [
-        739.98,
-        12.15,
+        740.4,
+        10.16,
         2752.82
       ],
       "boundsMin": [
-        362.0,
-        -1.84,
+        362.85,
+        -5.83,
         2375.14
       ],
       "boundsMax": [
@@ -1371,17 +1371,17 @@
       "col": 4,
       "row": 2,
       "file": "chunks/s_2_4.glb",
-      "sizeBytes": 4204264,
-      "triangles": 23287,
+      "sizeBytes": 4215784,
+      "triangles": 23543,
       "buildings": 1247,
       "centerLocal": [
-        1481.82,
-        25.98,
+        1481.83,
+        23.98,
         2008.49
       ],
       "boundsMin": [
         1099.16,
-        2.04,
+        -1.96,
         1628.48
       ],
       "boundsMax": [
@@ -1395,21 +1395,21 @@
       "col": 5,
       "row": 2,
       "file": "chunks/s_2_5.glb",
-      "sizeBytes": 2727068,
-      "triangles": 11714,
+      "sizeBytes": 2738596,
+      "triangles": 11970,
       "buildings": 474,
       "centerLocal": [
-        2217.08,
-        49.68,
-        1996.02
+        2216.66,
+        47.68,
+        1996.03
       ],
       "boundsMin": [
         1834.81,
-        -1.83,
+        -5.83,
         1595.27
       ],
       "boundsMax": [
-        2599.36,
+        2598.51,
         101.18,
         2396.78
       ]
@@ -1419,17 +1419,17 @@
       "col": 4,
       "row": 3,
       "file": "chunks/s_3_4.glb",
-      "sizeBytes": 5143768,
-      "triangles": 31719,
+      "sizeBytes": 5155284,
+      "triangles": 31975,
       "buildings": 1875,
       "centerLocal": [
         1481.26,
-        17.07,
-        2753.04
+        15.3,
+        2753.05
       ],
       "boundsMin": [
         1099.95,
-        1.58,
+        -1.96,
         2372.03
       ],
       "boundsMax": [
@@ -1443,21 +1443,21 @@
       "col": 5,
       "row": 3,
       "file": "chunks/s_3_5.glb",
-      "sizeBytes": 2346840,
-      "triangles": 8451,
+      "sizeBytes": 2358368,
+      "triangles": 8707,
       "buildings": 337,
       "centerLocal": [
-        2218.52,
-        46.93,
+        2218.18,
+        44.93,
         2752.14
       ],
       "boundsMin": [
         1837.68,
-        3.71,
+        -0.29,
         2374.8
       ],
       "boundsMax": [
-        2599.36,
+        2598.68,
         90.16,
         3129.48
       ]
@@ -1467,17 +1467,17 @@
       "col": 0,
       "row": 4,
       "file": "chunks/s_4_0.glb",
-      "sizeBytes": 3187064,
-      "triangles": 15889,
+      "sizeBytes": 3198580,
+      "triangles": 16145,
       "buildings": 789,
       "centerLocal": [
-        -1478.84,
-        18.66,
+        -1478.51,
+        16.65,
         3498.84
       ],
       "boundsMin": [
-        -1874.0,
-        -1.92,
+        -1873.34,
+        -5.92,
         3120.01
       ],
       "boundsMax": [
@@ -1491,17 +1491,17 @@
       "col": 1,
       "row": 4,
       "file": "chunks/s_4_1.glb",
-      "sizeBytes": 2677968,
-      "triangles": 11558,
+      "sizeBytes": 2689480,
+      "triangles": 11814,
       "buildings": 580,
       "centerLocal": [
-        -766.83,
-        20.76,
-        3502.06
+        -766.84,
+        18.75,
+        3502.07
       ],
       "boundsMin": [
         -1160.15,
-        -2.35,
+        -6.35,
         3123.8
       ],
       "boundsMax": [
@@ -1515,18 +1515,18 @@
       "col": 0,
       "row": 5,
       "file": "chunks/s_5_0.glb",
-      "sizeBytes": 2383960,
-      "triangles": 10424,
+      "sizeBytes": 2395492,
+      "triangles": 10680,
       "buildings": 559,
       "centerLocal": [
-        -1496.24,
-        11.04,
-        4244.75
+        -1495.92,
+        9.04,
+        4245.18
       ],
       "boundsMin": [
-        -1874.0,
-        -1.98,
-        3871.0
+        -1873.35,
+        -5.98,
+        3871.85
       ],
       "boundsMax": [
         -1118.49,
@@ -1539,23 +1539,23 @@
       "col": 1,
       "row": 5,
       "file": "chunks/s_5_1.glb",
-      "sizeBytes": 3750988,
-      "triangles": 19469,
+      "sizeBytes": 3762516,
+      "triangles": 19725,
       "buildings": 1139,
       "centerLocal": [
         -755.82,
-        10.48,
-        4242.58
+        8.52,
+        4242.24
       ],
       "boundsMin": [
         -1136.85,
-        -2.44,
+        -6.35,
         3867.47
       ],
       "boundsMax": [
         -374.79,
         23.4,
-        4617.7
+        4617.02
       ]
     },
     {
@@ -1563,17 +1563,17 @@
       "col": 2,
       "row": 4,
       "file": "chunks/s_4_2.glb",
-      "sizeBytes": 3557492,
-      "triangles": 17577,
+      "sizeBytes": 3569012,
+      "triangles": 17833,
       "buildings": 976,
       "centerLocal": [
-        -8.79,
-        12.82,
+        -8.8,
+        10.82,
         3503.6
       ],
       "boundsMin": [
         -386.87,
-        -1.83,
+        -5.83,
         3125.15
       ],
       "boundsMax": [
@@ -1587,17 +1587,17 @@
       "col": 3,
       "row": 4,
       "file": "chunks/s_4_3.glb",
-      "sizeBytes": 2311260,
-      "triangles": 9202,
+      "sizeBytes": 2322780,
+      "triangles": 9458,
       "buildings": 471,
       "centerLocal": [
         735.09,
-        10.89,
+        8.89,
         3498.05
       ],
       "boundsMin": [
         354.69,
-        -1.83,
+        -5.83,
         3117.78
       ],
       "boundsMax": [
@@ -1611,23 +1611,23 @@
       "col": 2,
       "row": 5,
       "file": "chunks/s_5_2.glb",
-      "sizeBytes": 3908000,
-      "triangles": 20813,
+      "sizeBytes": 3919528,
+      "triangles": 21069,
       "buildings": 1216,
       "centerLocal": [
-        -12.82,
-        19.11,
-        4238.63
+        -12.81,
+        17.11,
+        4238.29
       ],
       "boundsMin": [
         -390.69,
-        -1.33,
+        -5.33,
         3859.56
       ],
       "boundsMax": [
         365.06,
         39.55,
-        4617.7
+        4617.02
       ]
     },
     {
@@ -1635,23 +1635,23 @@
       "col": 3,
       "row": 5,
       "file": "chunks/s_5_3.glb",
-      "sizeBytes": 2066092,
-      "triangles": 7575,
+      "sizeBytes": 2077624,
+      "triangles": 7831,
       "buildings": 368,
       "centerLocal": [
         734.62,
-        16.22,
-        4243.41
+        14.23,
+        4243.08
       ],
       "boundsMin": [
         355.39,
-        -1.33,
+        -5.33,
         3869.13
       ],
       "boundsMax": [
         1113.86,
         33.78,
-        4617.7
+        4617.02
       ]
     },
     {
@@ -1659,23 +1659,23 @@
       "col": 4,
       "row": 4,
       "file": "chunks/s_4_4.glb",
-      "sizeBytes": 4703884,
-      "triangles": 28437,
+      "sizeBytes": 4715396,
+      "triangles": 28693,
       "buildings": 1711,
       "centerLocal": [
         1481.04,
-        18.63,
-        3497.28
+        16.63,
+        3496.85
       ],
       "boundsMin": [
         1099.72,
-        -1.33,
+        -5.33,
         3122.18
       ],
       "boundsMax": [
         1862.36,
         38.59,
-        3872.37
+        3871.52
       ]
     },
     {
@@ -1683,21 +1683,21 @@
       "col": 5,
       "row": 4,
       "file": "chunks/s_4_5.glb",
-      "sizeBytes": 3642368,
-      "triangles": 18741,
+      "sizeBytes": 3653896,
+      "triangles": 18997,
       "buildings": 992,
       "centerLocal": [
-        2220.09,
-        24.24,
+        2219.76,
+        22.24,
         3493.3
       ],
       "boundsMin": [
         1840.82,
-        2.82,
+        -1.18,
         3106.22
       ],
       "boundsMax": [
-        2599.36,
+        2598.7,
         45.66,
         3880.39
       ]
@@ -1707,23 +1707,23 @@
       "col": 4,
       "row": 5,
       "file": "chunks/s_5_4.glb",
-      "sizeBytes": 1894288,
-      "triangles": 5511,
+      "sizeBytes": 1905812,
+      "triangles": 5767,
       "buildings": 222,
       "centerLocal": [
-        1478.74,
-        8.5,
-        4244.35
+        1478.31,
+        6.5,
+        4244.44
       ],
       "boundsMin": [
         1103.44,
-        -1.33,
-        3871.0
+        -5.33,
+        3871.85
       ],
       "boundsMax": [
-        1854.03,
+        1853.18,
         18.32,
-        4617.7
+        4617.02
       ]
     },
     {
@@ -1731,23 +1731,23 @@
       "col": 5,
       "row": 5,
       "file": "chunks/s_5_5.glb",
-      "sizeBytes": 3411164,
-      "triangles": 16831,
+      "sizeBytes": 3422700,
+      "triangles": 17087,
       "buildings": 948,
       "centerLocal": [
-        2226.01,
-        20.26,
-        4235.77
+        2226.11,
+        18.27,
+        4235.43
       ],
       "boundsMin": [
-        1852.66,
-        -1.33,
+        1853.51,
+        -5.33,
         3853.83
       ],
       "boundsMax": [
-        2599.36,
+        2598.71,
         41.86,
-        4617.7
+        4617.02
       ]
     },
     {
@@ -1755,23 +1755,23 @@
       "col": 0,
       "row": 6,
       "file": "chunks/m_0.glb",
-      "sizeBytes": 735180,
-      "triangles": 10642,
+      "sizeBytes": 536116,
+      "triangles": 7758,
       "buildings": 0,
       "centerLocal": [
         -2268.69,
-        33.09,
-        0.5
+        26.77,
+        1.45
       ],
       "boundsMin": [
         -2643.66,
-        5.41,
-        -207.95
+        5.76,
+        -142.93
       ],
       "boundsMax": [
         -1893.73,
-        60.77,
-        208.94
+        47.77,
+        145.84
       ]
     },
     {
@@ -1779,23 +1779,23 @@
       "col": 1,
       "row": 6,
       "file": "chunks/m_1.glb",
-      "sizeBytes": 1562400,
-      "triangles": 21762,
+      "sizeBytes": 1142804,
+      "triangles": 15892,
       "buildings": 0,
       "centerLocal": [
         -1528.39,
-        24.23,
-        2.1
+        24.29,
+        1.27
       ],
       "boundsMin": [
         -1911.23,
-        6.47,
-        -200.74
+        6.58,
+        -142.91
       ],
       "boundsMax": [
         -1145.56,
         41.99,
-        204.93
+        145.44
       ]
     },
     {
@@ -1803,23 +1803,23 @@
       "col": 2,
       "row": 6,
       "file": "chunks/m_2.glb",
-      "sizeBytes": 493188,
-      "triangles": 7004,
+      "sizeBytes": 371240,
+      "triangles": 5282,
       "buildings": 0,
       "centerLocal": [
-        -780.22,
-        37.06,
-        1.16
+        -779.67,
+        28.04,
+        1.96
       ],
       "boundsMin": [
-        -1154.75,
+        -1153.63,
         -1.05,
-        -202.62
+        -141.39
       ],
       "boundsMax": [
         -405.7,
-        75.18,
-        204.93
+        57.12,
+        145.3
       ]
     },
     {
@@ -1827,23 +1827,23 @@
       "col": 3,
       "row": 6,
       "file": "chunks/m_3.glb",
-      "sizeBytes": 283216,
-      "triangles": 4094,
+      "sizeBytes": 184344,
+      "triangles": 2653,
       "buildings": 0,
       "centerLocal": [
         -30.97,
         41.13,
-        -6.99
+        1.65
       ],
       "boundsMin": [
         -405.36,
         -1.05,
-        -218.9
+        -142.7
       ],
       "boundsMax": [
         343.42,
         83.31,
-        204.93
+        145.99
       ]
     },
     {
@@ -1851,23 +1851,23 @@
       "col": 4,
       "row": 6,
       "file": "chunks/m_4.glb",
-      "sizeBytes": 1532392,
-      "triangles": 21698,
+      "sizeBytes": 1180208,
+      "triangles": 16586,
       "buildings": 0,
       "centerLocal": [
-        708.75,
-        27.05,
-        -35.98
+        710.91,
+        21.15,
+        1.44
       ],
       "boundsMin": [
-        322.32,
-        2.96,
-        -276.89
+        326.65,
+        3.05,
+        -142.98
       ],
       "boundsMax": [
         1095.18,
-        51.14,
-        204.93
+        39.26,
+        145.86
       ]
     },
     {
@@ -1875,23 +1875,23 @@
       "col": 5,
       "row": 6,
       "file": "chunks/m_5.glb",
-      "sizeBytes": 762952,
-      "triangles": 10798,
+      "sizeBytes": 524164,
+      "triangles": 7411,
       "buildings": 0,
       "centerLocal": [
         1449.51,
-        88.67,
-        -1.19
+        88.86,
+        1.58
       ],
       "boundsMin": [
         1068.54,
-        1.59,
-        -210.09
+        1.97,
+        -142.76
       ],
       "boundsMax": [
         1830.48,
         175.75,
-        207.72
+        145.92
       ]
     }
   ]

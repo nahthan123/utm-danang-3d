@@ -44,7 +44,10 @@ OUT_DIR = Path(__file__).resolve().parent.parent / "public" / "models" / "danang
 CHUNKS_DIR = OUT_DIR / "chunks"
 
 SKYLINE_MIN_Y = 22.0
-SEAM_HALF_Z = 190.0
+SEAM_Z_MIN = -140.5
+SEAM_Z_MAX = 143.5
+SEAM_VERT_Z_MIN = -143.0
+SEAM_VERT_Z_MAX = 146.0
 SEAM_TERRAIN_DROP_Y = 0.35
 
 HD_TEX_SIZE = 2048
@@ -421,10 +424,9 @@ def resample_terrain_grid(
     xs = pos[:, 0]
     ys = pos[:, 1]
     zs = pos[:, 2]
-    # Slight overlap (0.85m each edge -> 1.7m seam overlap) eliminates 1px dotted cracks between tiles
-    pad = 0.85
-    xmin, xmax = float(xs.min()) - pad, float(xs.max()) + pad
-    zmin, zmax = float(zs.min()) - pad, float(zs.max()) + pad
+    # Exact non-overlapping bounds (pad=0.0) + vertical 4m downward edge skirt to seal cracks without Z-fighting
+    xmin, xmax = float(xs.min()), float(xs.max())
+    zmin, zmax = float(zs.min()), float(zs.max())
 
     gx = np.linspace(xmin, xmax, grid_n, dtype=np.float32)
     gz = np.linspace(zmin, zmax, grid_n, dtype=np.float32)
@@ -452,6 +454,49 @@ def resample_terrain_grid(
             idx_list.append((b, d, e))
     idx = np.array(idx_list, dtype=np.uint32).reshape(-1)
     nrm = compute_flat_normals(qpos, idx)
+
+    # Append 4m vertical downward edge skirt along the 4 perimeter edges (outward horizontal normals)
+    skirt_drop = np.float32(4.0)
+    skirt_pos_list = []
+    skirt_nrm_list = []
+    skirt_uv_list = []
+    skirt_idx_list = []
+    v_cursor = int(qpos.shape[0])
+
+    def add_edge_skirt(border_indices: List[int], out_n: Tuple[float, float, float]) -> None:
+        nonlocal v_cursor
+        b_arr = np.array(border_indices, dtype=np.int32)
+        top_p = qpos[b_arr]
+        bot_p = top_p.copy()
+        bot_p[:, 1] -= skirt_drop
+        top_u = quv[b_arr]
+        n_vec = np.tile(np.array(out_n, dtype=np.float32), (len(b_arr) * 2, 1))
+        skirt_pos_list.append(np.vstack([top_p, bot_p]))
+        skirt_uv_list.append(np.vstack([top_u, top_u]))
+        skirt_nrm_list.append(n_vec)
+        m = len(b_arr)
+        for i in range(m - 1):
+            t0 = v_cursor + i
+            t1 = v_cursor + i + 1
+            b0 = v_cursor + m + i
+            b1 = v_cursor + m + i + 1
+            skirt_idx_list.append((t0, b0, t1))
+            skirt_idx_list.append((t1, b0, b1))
+        v_cursor += m * 2
+
+    # North edge (row 0, outward -Z): traverse East -> West
+    add_edge_skirt([c for c in range(grid_n - 1, -1, -1)], (0.0, 0.0, -1.0))
+    # South edge (row grid_n-1, outward +Z): traverse West -> East
+    add_edge_skirt([(grid_n - 1) * grid_n + c for c in range(grid_n)], (0.0, 0.0, 1.0))
+    # West edge (col 0, outward -X): traverse North -> South
+    add_edge_skirt([r * grid_n for r in range(grid_n)], (-1.0, 0.0, 0.0))
+    # East edge (col grid_n-1, outward +X): traverse South -> North
+    add_edge_skirt([r * grid_n + (grid_n - 1) for r in range(grid_n - 1, -1, -1)], (1.0, 0.0, 0.0))
+
+    qpos = np.vstack([qpos] + skirt_pos_list).astype(np.float32)
+    nrm = np.vstack([nrm] + skirt_nrm_list).astype(np.float32)
+    quv = np.vstack([quv] + skirt_uv_list).astype(np.float32)
+    idx = np.concatenate([idx, np.array(skirt_idx_list, dtype=np.uint32).reshape(-1)])
     return qpos, nrm, quv, idx
 
 
@@ -919,8 +964,16 @@ def build_seam_bridge(
                     continue
                 pos, nrm, uv, idx = arrs
                 tri = idx.reshape(-1, 3)
-                cz = (pos[tri[:, 0], 2] + pos[tri[:, 1], 2] + pos[tri[:, 2], 2]) / 3.0
-                mask = (cz >= -SEAM_HALF_Z) & (cz <= SEAM_HALF_Z)
+                z0 = pos[tri[:, 0], 2]
+                z1 = pos[tri[:, 1], 2]
+                z2 = pos[tri[:, 2], 2]
+                cz = (z0 + z1 + z2) / 3.0
+                verts_ok = (
+                    (z0 >= SEAM_VERT_Z_MIN) & (z0 <= SEAM_VERT_Z_MAX)
+                    & (z1 >= SEAM_VERT_Z_MIN) & (z1 <= SEAM_VERT_Z_MAX)
+                    & (z2 >= SEAM_VERT_Z_MIN) & (z2 <= SEAM_VERT_Z_MAX)
+                )
+                mask = verts_ok & (cz >= SEAM_Z_MIN) & (cz <= SEAM_Z_MAX)
                 if not np.any(mask):
                     continue
                 kept_tri = tri[mask]
@@ -934,8 +987,8 @@ def build_seam_bridge(
                 m_meta = materials[m_idx] if m_idx < len(materials) else {}
                 m_name = (m_meta.get("name") or "").lower()
                 is_aerial = m_name.startswith("aerial_") or ("baseColorTexture" in m_meta.get("pbrMetallicRoughness", {}))
-                if is_aerial:
-                    # Drop terrain slightly so zero Z-fighting where seam tucks under North/South edges
+                if is_aerial and not use_existing:
+                    # Drop terrain slightly once (only from raw un-dropped backup) so zero Z-fighting
                     p2[:, 1] -= SEAM_TERRAIN_DROP_Y
 
                 prims_hd[m_idx].append((p2, n2, u2, i2))

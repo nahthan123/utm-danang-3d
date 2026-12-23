@@ -5,6 +5,7 @@ import { Part5InputFeed } from '../src/types/monitoring';
 
 describe('Task 11 & 13: Tactical Frontend Integration', () => {
   beforeEach(async () => {
+    useMonitoringStore.setState({ mode: 'DEMO' });
     useTacticalStore.setState({
       conflicts: [],
       sessions: {},

@@ -421,7 +421,7 @@ export function buildDaNangCityEnvironment(): THREE.Group {
     roughness: 0.92,
     metalness: 0.08,
   });
-  const outerHalf = 7000;
+  const outerHalf = 10000;
   const groundShape = new THREE.Shape();
   groundShape.moveTo(-outerHalf, -outerHalf);
   groundShape.lineTo(outerHalf, -outerHalf);
@@ -441,7 +441,7 @@ export function buildDaNangCityEnvironment(): THREE.Group {
   const groundGeo = new THREE.ShapeGeometry(groundShape);
   const posAttr = groundGeo.attributes.position as THREE.BufferAttribute;
   const uvArr = new Float32Array(posAttr.count * 2);
-  const tileSpanM = 14000 / 16;
+  const tileSpanM = 20000 / 22;
   for (let i = 0; i < posAttr.count; i++) {
     uvArr[i * 2] = (posAttr.getX(i) + outerHalf) / tileSpanM;
     uvArr[i * 2 + 1] = (posAttr.getY(i) + outerHalf) / tileSpanM;
@@ -453,16 +453,20 @@ export function buildDaNangCityEnvironment(): THREE.Group {
   ground.userData.darkMap = groundTex;
   ground.userData.daylightMap = createDaylightGroundTexture();
   ground.rotation.x = -Math.PI / 2;
+  ground.position.y = -3.0;
   ground.receiveShadow = true;
   cityGroup.add(ground);
 
-  // 2. Beach coastline sand strip + East Sea (Biển Đông) shifted east of the 20 km² real map
-  const beachGeo = new THREE.PlaneGeometry(220, 11000);
+  // 2. Beach coastline sand strip + East Sea (Biển Đông) positioned strictly OUTSIDE realBounds
+  const mapCenterX = (realBounds.minX + realBounds.maxX) * 0.5;
+  const mapCenterZ = (realBounds.minZ + realBounds.maxZ) * 0.5;
+
+  const beachGeo = new THREE.PlaneGeometry(240, 18000);
   const beachMat = new THREE.MeshStandardMaterial({ color: '#42392b', roughness: 0.95 });
   const beach = new THREE.Mesh(beachGeo, beachMat);
   beach.name = 'OUTER_BEACH';
   beach.rotation.x = -Math.PI / 2;
-  beach.position.set(2590, 0.25, 0);
+  beach.position.set(realBounds.maxX + 120, -2.2, mapCenterZ);
   beach.receiveShadow = true;
   cityGroup.add(beach);
 
@@ -471,20 +475,20 @@ export function buildDaNangCityEnvironment(): THREE.Group {
     roughness: 0.22,
     metalness: 0.45,
   });
-  const sea = new THREE.Mesh(new THREE.PlaneGeometry(4600, 14000), seaMat);
+  const sea = new THREE.Mesh(new THREE.PlaneGeometry(5000, 20000), seaMat);
   sea.name = 'OUTER_SEA';
   sea.rotation.x = -Math.PI / 2;
-  sea.position.set(4900, 0.4, 0);
+  sea.position.set(realBounds.maxX + 2740, -2.0, mapCenterZ);
   cityGroup.add(sea);
 
-  // Da Nang Bay (North)
-  const bay = new THREE.Mesh(new THREE.PlaneGeometry(7500, 2600), seaMat);
+  // Da Nang Bay (strictly North of realBounds.minZ)
+  const bay = new THREE.Mesh(new THREE.PlaneGeometry(11000, 3200), seaMat);
   bay.name = 'OUTER_BAY';
   bay.rotation.x = -Math.PI / 2;
-  bay.position.set(-400, 0.4, -5500);
+  bay.position.set(mapCenterX - 400, -2.0, realBounds.minZ - 1600);
   cityGroup.add(bay);
 
-  // 3. Han River curved water channel (clipped outside 20 km² real map so real river shows)
+  // 3. Han River curved water channel (clipped outside real 40 km² map so real river shows)
   const riverMat = new THREE.MeshStandardMaterial({
     color: '#0a3a5c',
     emissive: '#062038',
@@ -500,14 +504,14 @@ export function buildDaNangCityEnvironment(): THREE.Group {
     cityGroup.add(riverMesh);
   });
 
-  // 4. Da Nang Airport tarmac & runway deck visual (kept west of realBounds.minX)
+  // 4. Da Nang Airport tarmac & runway deck visual (strictly west of realBounds.minX - 60)
   const airportPad = new THREE.Mesh(
     new THREE.PlaneGeometry(1740, 3600),
     new THREE.MeshStandardMaterial({ color: '#141d2e', roughness: 0.9 })
   );
   airportPad.name = 'OUTER_AIRPORT';
   airportPad.rotation.x = -Math.PI / 2;
-  airportPad.position.set(-2880, 0.8, 1900);
+  airportPad.position.set(realBounds.minX - 960, -1.5, 1900);
   cityGroup.add(airportPad);
 
   for (const rxOffset of [-180, 180]) {
@@ -517,7 +521,7 @@ export function buildDaNangCityEnvironment(): THREE.Group {
     );
     runway.name = 'OUTER_RUNWAY';
     runway.rotation.x = -Math.PI / 2;
-    runway.position.set(-2550 + rxOffset, 1.8, 1850);
+    runway.position.set(realBounds.minX - 650 + rxOffset, -1.2, 1850);
     cityGroup.add(runway);
   }
 

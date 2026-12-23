@@ -37,6 +37,7 @@ import {
   ResolvedAddressResult,
   isWithinDaNang20km2,
   loadDaNangAddressDataset,
+  normalizeVietnamese,
   reverseGeocodeLocal,
   reverseGeocodeOnline,
   searchDaNangPlaces,
@@ -179,7 +180,7 @@ export const City3DViewer: React.FC = () => {
     focusUav,
   } = useMonitoringStore();
 
-  const { conflicts, previewedOption } = useTacticalStore();
+  const { conflicts, previewedOption, tacticalPanelOpen } = useTacticalStore();
 
   // Live refs accessible inside rAF without re-initializing WebGL
   const followRef = useRef(followSelected);
@@ -314,16 +315,20 @@ export const City3DViewer: React.FC = () => {
     scene.fog = new THREE.FogExp2('#07101f', 0.00012);
     sceneRef.current = scene;
 
-    const camera = new THREE.PerspectiveCamera(50, width / height, 2, 24000);
-    // Low oblique urban showcase angle right above Dragon Bridge & Han River (inside 20 km² HD LOD)
+    const camera = new THREE.PerspectiveCamera(50, width / height, 3, 24000);
+    // Low oblique urban showcase angle right above Dragon Bridge & Han River (inside 40 km² HD LOD)
     camera.position.set(-480, 310, 580);
     cameraRef.current = camera;
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      powerPreference: 'high-performance',
+      logarithmicDepthBuffer: true,
+    });
     renderer.setSize(width, height);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.15;
     container.appendChild(renderer.domElement);
@@ -449,7 +454,7 @@ export const City3DViewer: React.FC = () => {
         }
       }
 
-      // Click anywhere on the 20 km² real 3D map to resolve real-world OSM address
+      // Click anywhere on the 40 km² real 3D map to resolve real-world OSM address
       let hitPoint: THREE.Vector3 | null = null;
       const mapHits = raycaster.intersectObjects(lodStreamer.rootGroup.children, true);
       if (mapHits.length > 0) {
@@ -474,7 +479,7 @@ export const City3DViewer: React.FC = () => {
       const localRes: ResolvedAddressResult = ds
         ? reverseGeocodeLocal(ds, wgs.latitude, wgs.longitude)
         : {
-            title: 'Khu vực 20 km² Đà Nẵng',
+            title: 'Khu vực 40 km² Đà Nẵng',
             subtitle: 'Đang tải danh mục địa chỉ thực...',
             lat: wgs.latitude,
             lon: wgs.longitude,
@@ -497,6 +502,7 @@ export const City3DViewer: React.FC = () => {
     let lastTime = performance.now();
     let lastLabelUpdateMs = 0;
     const prevFollowPos = new THREE.Vector3();
+    const tmpFollowDelta = new THREE.Vector3();
     let hasPrevFollow = false;
 
     const animate = (now: number) => {
@@ -519,15 +525,15 @@ export const City3DViewer: React.FC = () => {
         }
         entry.handle.strobeMat.color.setHex(pulse > 0.5 ? 0x38bdf8 : 0xfacc15);
 
-        // Distance-adaptive 3D scale: true-to-life (~1.2x) up close, clear tactical size from afar
+        // Distance-adaptive 3D scale for the 40 km² map: true 1:1 up close, clearly visible up to 4 km+
         const camDist = camera.position.distanceTo(entry.visualPos);
         const targetScale =
           uavScaleModeRef.current === 'ADAPTIVE_REAL'
-            ? Math.min(26, Math.max(1.2, (camDist - 25) * 0.022 + 1.2))
-            : Math.min(34, Math.max(8, camDist * 0.027));
+            ? Math.min(58, 1.0 + Math.max(0, camDist - 55) * 0.0145)
+            : Math.min(72, Math.max(6, camDist * 0.024));
         entry.handle.root.scale.setScalar(targetScale);
 
-        // Sync vertical drop-line, ground halo ring & floating label height
+        // Sync vertical drop-line, dynamic ground halo ring & floating label height
         const groundY = lodStreamer.getGroundElevationAt(entry.visualPos.x, entry.visualPos.z);
         const linePositions = entry.dropLine.geometry.attributes.position as THREE.BufferAttribute;
         linePositions.setXYZ(0, entry.visualPos.x, entry.visualPos.y, entry.visualPos.z);
@@ -535,8 +541,8 @@ export const City3DViewer: React.FC = () => {
         linePositions.needsUpdate = true;
 
         entry.groundRing.position.set(entry.visualPos.x, groundY + 0.6, entry.visualPos.z);
-        const ringPulse = 1 + pulse * 0.16;
-        entry.groundRing.scale.set(ringPulse, ringPulse, 1);
+        const ringScale = Math.max(1.8, targetScale * 0.72) * (1 + pulse * 0.14);
+        entry.groundRing.scale.set(ringScale, ringScale, 1);
 
         entry.labelSprite.position.set(
           entry.visualPos.x,
@@ -556,8 +562,8 @@ export const City3DViewer: React.FC = () => {
             prevFollowPos.copy(entry.visualPos);
             hasPrevFollow = true;
           } else {
-            const delta = entry.visualPos.clone().sub(prevFollowPos);
-            camera.position.add(delta);
+            tmpFollowDelta.copy(entry.visualPos).sub(prevFollowPos);
+            camera.position.add(tmpFollowDelta);
             controls.target.lerp(entry.visualPos, 1 - Math.exp(-dt * 8));
             prevFollowPos.copy(entry.visualPos);
           }
@@ -791,6 +797,23 @@ export const City3DViewer: React.FC = () => {
     });
   }, [restrictedZones, showZones]);
 
+  // Primitive ID of the currently focused flight plan (prevents 10Hz rebuilds from uavStates ticks)
+  const selectedUavForFocus = selectedUavId ? uavStates[selectedUavId] : undefined;
+  const focusedPlanId =
+    selectedPlanId ||
+    selectedUavForFocus?.flight_plan_id ||
+    (selectedUavForFocus
+      ? Object.values(flightPlans).find(
+          (p) =>
+            p.status !== 'CANCELLED' &&
+            p.status !== 'COMPLETED' &&
+            (p.uav_id === selectedUavForFocus.uav_id ||
+              (Boolean(p.callsign) &&
+                (p.callsign === selectedUavForFocus.uav_id ||
+                  p.callsign === selectedUavForFocus.callsign)))
+        )?.plan_id
+      : undefined);
+
   // 5. Render Planned 4D Flight Corridors, Waypoint Beacons & Periodic Time Samples
   useEffect(() => {
     const group = plansGroupRef.current;
@@ -800,11 +823,16 @@ export const City3DViewer: React.FC = () => {
 
     if (!showPlans) return;
 
+    const getGroundY = (x: number, z: number) =>
+      lodStreamerRef.current?.getGroundElevationAt(x, z) ?? 0;
+
     Object.values(flightPlans).forEach((plan) => {
       if (plan.status === 'CANCELLED' || plan.status === 'COMPLETED') return;
       const color = plan.color || '#06b6d4';
       const pts = plan.waypoints.map((wp) => wgs84ToThree(wp.latitude, wp.longitude, wp.altitude_m));
       if (pts.length < 2) return;
+
+      const isPlanFocused = plan.plan_id === focusedPlanId;
 
       const lineGeo = new THREE.BufferGeometry().setFromPoints(pts);
       const lineMat = new THREE.LineDashedMaterial({
@@ -812,45 +840,41 @@ export const City3DViewer: React.FC = () => {
         dashSize: 28,
         gapSize: 14,
         transparent: true,
-        opacity: 0.85,
+        opacity: isPlanFocused ? 0.9 : 0.65,
       });
       const line = new THREE.Line(lineGeo, lineMat);
       line.computeLineDistances();
       group.add(line);
 
-      const wpGeo = new THREE.SphereGeometry(7.5, 10, 10);
-      const wpMat = new THREE.MeshBasicMaterial({ color });
-      const poleMat = new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.35 });
+      if (isPlanFocused) {
+        const wpGeo = new THREE.SphereGeometry(6.5, 10, 10);
+        const wpMat = new THREE.MeshBasicMaterial({ color });
+        const poleMat = new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.35 });
 
-      pts.forEach((p) => {
-        const sphere = new THREE.Mesh(wpGeo, wpMat);
-        sphere.position.copy(p);
-        group.add(sphere);
+        pts.forEach((p) => {
+          const sphere = new THREE.Mesh(wpGeo, wpMat);
+          sphere.position.copy(p);
+          group.add(sphere);
 
-        const poleGeo = new THREE.BufferGeometry().setFromPoints([p, new THREE.Vector3(p.x, 1, p.z)]);
-        group.add(new THREE.Line(poleGeo, poleMat));
-      });
-
-      const samples = sampleFlightPlanTrajectory(plan, sampleIntervalSec);
-      if (samples.length > 2) {
-        const tickGeo = new THREE.SphereGeometry(4.5, 8, 8);
-        const tickMat = new THREE.MeshBasicMaterial({ color: '#f59e0b', transparent: true, opacity: 0.8 });
-        samples.slice(1, -1).forEach((s) => {
-          const tick = new THREE.Mesh(tickGeo, tickMat);
-          tick.position.copy(wgs84ToThree(s.latitude, s.longitude, s.altitude_m));
-          group.add(tick);
+          const gy = getGroundY(p.x, p.z);
+          const poleGeo = new THREE.BufferGeometry().setFromPoints([
+            p,
+            new THREE.Vector3(p.x, gy + 0.5, p.z),
+          ]);
+          group.add(new THREE.Line(poleGeo, poleMat));
         });
-      }
 
-      const isPlanHighlighted =
-        plan.plan_id === selectedPlanId ||
-        Object.values(uavStates).some(
-          (u) =>
-            u.flight_plan_id === plan.plan_id ||
-            u.uav_id === plan.uav_id ||
-            (Boolean(plan.callsign) && (plan.callsign === u.uav_id || plan.callsign === u.callsign))
-        );
-      if (isPlanHighlighted) {
+        const samples = sampleFlightPlanTrajectory(plan, sampleIntervalSec);
+        if (samples.length > 2) {
+          const tickGeo = new THREE.SphereGeometry(4.2, 8, 8);
+          const tickMat = new THREE.MeshBasicMaterial({ color: '#f59e0b', transparent: true, opacity: 0.8 });
+          samples.slice(1, -1).forEach((s) => {
+            const tick = new THREE.Mesh(tickGeo, tickMat);
+            tick.position.copy(wgs84ToThree(s.latitude, s.longitude, s.altitude_m));
+            group.add(tick);
+          });
+        }
+
         const curve = new THREE.CatmullRomCurve3(pts);
         const tubeGeo = new THREE.TubeGeometry(curve, Math.max(20, pts.length * 10), 14, 10, false);
         const tubeMat = new THREE.MeshBasicMaterial({
@@ -861,9 +885,17 @@ export const City3DViewer: React.FC = () => {
           side: THREE.DoubleSide,
         });
         group.add(new THREE.Mesh(tubeGeo, tubeMat));
+      } else {
+        const endGeo = new THREE.SphereGeometry(4.2, 8, 8);
+        const endMat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.85 });
+        for (const p of [pts[0], pts[pts.length - 1]]) {
+          const sphere = new THREE.Mesh(endGeo, endMat);
+          sphere.position.copy(p);
+          group.add(sphere);
+        }
       }
     });
-  }, [flightPlans, showPlans, sampleIntervalSec, selectedPlanId, uavStates]);
+  }, [flightPlans, showPlans, sampleIntervalSec, selectedPlanId, focusedPlanId]);
 
   // 5b. Render Expected 4D Planned Position Ghost Markers P_plan(t)
   const effectiveTimeMs = Date.parse(inspectTimeUtc || (mode === 'DEMO' ? simClockIso : wallClockIso));
@@ -874,20 +906,6 @@ export const City3DViewer: React.FC = () => {
     clearThreeGroup(group);
 
     if (!showPlans || !showPlannedGhosts || !Number.isFinite(effectiveTimeMs)) return;
-
-    const selectedUav = selectedUavId ? uavStates[selectedUavId] : undefined;
-    const focusedPlanId =
-      selectedPlanId ||
-      selectedUav?.flight_plan_id ||
-      (selectedUav
-        ? Object.values(flightPlans).find(
-            (p) =>
-              p.status !== 'CANCELLED' &&
-              p.status !== 'COMPLETED' &&
-              (p.uav_id === selectedUav.uav_id ||
-                (Boolean(p.callsign) && (p.callsign === selectedUav.uav_id || p.callsign === selectedUav.callsign)))
-          )?.plan_id
-        : undefined);
 
     const ghostGeo = new THREE.OctahedronGeometry(12, 0);
     const ghostMat = new THREE.MeshBasicMaterial({
@@ -942,7 +960,7 @@ export const City3DViewer: React.FC = () => {
       sprite.scale.set(110, 31, 1);
       group.add(sprite);
     });
-  }, [flightPlans, showPlans, showPlannedGhosts, effectiveTimeMs, selectedPlanId, selectedUavId, uavStates]);
+  }, [flightPlans, showPlans, showPlannedGhosts, effectiveTimeMs, focusedPlanId]);
 
   // 6. Sync Live / Demo UAV 3D Entities & Trails
   useEffect(() => {
@@ -1017,7 +1035,7 @@ export const City3DViewer: React.FC = () => {
         );
 
         const groundRing = new THREE.Mesh(
-          new THREE.RingGeometry(14, 20, 28),
+          new THREE.RingGeometry(1.0, 1.45, 28),
           new THREE.MeshBasicMaterial({
             color: accentHex,
             transparent: true,
@@ -1075,10 +1093,24 @@ export const City3DViewer: React.FC = () => {
         }
       }
 
-      // Live Trail Geometry
-      entry.trailLine.visible = showTrails && uav.trail.length > 1;
+      // Live Trail Geometry (break on any jump > 250m so wrap-arounds never slash across the map)
+      let trailStartIdx = 0;
+      for (let i = uav.trail.length - 1; i > 0; i--) {
+        const dM = haversineDistanceMeters(
+          uav.trail[i - 1].latitude,
+          uav.trail[i - 1].longitude,
+          uav.trail[i].latitude,
+          uav.trail[i].longitude
+        );
+        if (dM > 250) {
+          trailStartIdx = i;
+          break;
+        }
+      }
+      const cleanTrail = trailStartIdx > 0 ? uav.trail.slice(trailStartIdx) : uav.trail;
+      entry.trailLine.visible = showTrails && cleanTrail.length > 1;
       if (entry.trailLine.visible) {
-        const trailPts = uav.trail.map((pt) =>
+        const trailPts = cleanTrail.map((pt) =>
           resolveUavWorldPos(
             pt.latitude,
             pt.longitude,
@@ -1120,6 +1152,13 @@ export const City3DViewer: React.FC = () => {
   useEffect(() => {
     const group = tacticalGroupRef.current;
     if (!group) return;
+
+    if (conflicts.length === 0 && !previewedOption) {
+      if (group.children.length > 0) {
+        clearThreeGroup(group);
+      }
+      return;
+    }
 
     clearThreeGroup(group);
 
@@ -1237,7 +1276,26 @@ export const City3DViewer: React.FC = () => {
     clearThreeGroup(group);
     addressSpritesRef.current = [];
 
-    const tier1 = addressDataset.places.filter((p) => p.tier === 1);
+    // Deduplicate tier-1 landmarks by normalized name (merges dual bridge endpoints into one midpoint)
+    const tier1Buckets = new Map<string, DaNangPlaceEntry[]>();
+    for (const p of addressDataset.places) {
+      if (p.tier !== 1) continue;
+      const key = normalizeVietnamese(p.name);
+      const list = tier1Buckets.get(key);
+      if (list) list.push(p);
+      else tier1Buckets.set(key, [p]);
+    }
+    const tier1: DaNangPlaceEntry[] = [];
+    for (const list of tier1Buckets.values()) {
+      if (list.length === 1) {
+        tier1.push(list[0]);
+      } else {
+        const avgLat = list.reduce((s, x) => s + x.lat, 0) / list.length;
+        const avgLon = list.reduce((s, x) => s + x.lon, 0) / list.length;
+        tier1.push({ ...list[0], lat: avgLat, lon: avgLon });
+      }
+    }
+    const seenLabelNames = new Set(tier1.map((p) => normalizeVietnamese(p.name)));
     const tier2All = addressDataset.places.filter((p) => p.tier === 2);
 
     // Spatially thin tier-2 entries so total 3D sprites stay lean (<= 160 total)
@@ -1255,10 +1313,13 @@ export const City3DViewer: React.FC = () => {
 
     for (const p of tier2Priority) {
       if (tier1.length + pickedTier2.length >= maxTotal) break;
+      const normName = normalizeVietnamese(p.name);
+      if (seenLabelNames.has(normName)) continue;
       const tooClose = keptCoords.some(
         (k) => haversineDistanceMeters(p.lat, p.lon, k.lat, k.lon) < 260
       );
       if (tooClose) continue;
+      seenLabelNames.add(normName);
       pickedTier2.push(p);
       keptCoords.push({ lat: p.lat, lon: p.lon });
     }
@@ -1581,8 +1642,8 @@ export const City3DViewer: React.FC = () => {
         )}
       </div>
 
-      {/* Top-Left Compact 3D Airspace HUD (shown only when left flight list is collapsed) */}
-      {!leftPanelOpen && (
+      {/* Top-Left Compact 3D Airspace HUD (shown only when left flight list and Khối 5 panel are closed) */}
+      {!leftPanelOpen && !tacticalPanelOpen && (
       <div className="absolute top-4 left-4 z-10 w-68 bg-slate-950/85 backdrop-blur-md border border-slate-700/70 rounded-lg shadow-xl overflow-hidden text-xs">
         <button
           onClick={() => setHudExpanded(!hudExpanded)}

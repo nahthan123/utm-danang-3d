@@ -404,7 +404,7 @@ export function reverseGeocodeLocal(
   }
 
   return {
-    title: 'Khu vực 20 km² Đà Nẵng',
+    title: 'Khu vực 40 km² Đà Nẵng',
     subtitle: nearestAny
       ? `Gần ${nearestAny.entry.name} (${Math.round(nearestAny.dist)}m)`
       : 'Bên trong vùng bản đồ 3D thực',
